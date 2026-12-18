@@ -3,7 +3,7 @@
 The 348 colour combinations of Sanzo Wada's *A Dictionary of Color Combinations*, as design tokens for light and
 dark. Browse them, star favourites, find them by colour, see each one on light and dark sample screens with its
 contrast checked, and copy it as CSS, JSON or a brief for a coding agent. Each combination becomes a set of roles
-(60-30-10: a base that tints the greys, a second colour for navigation and selection, a scarce accent) and a 12-step
+(60-30-10: a base that tints the greys, a second colour for navigation and selection, a third for one featured area, a scarce accent) and a 12-step
 scale for every colour.
 
 - **Pick:** open `index.html` in a browser, straight from disk (`open index.html`). It needs no network. Pick one

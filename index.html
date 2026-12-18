@@ -71,7 +71,7 @@ select{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:var
 /* Sample screens, one per theme */
 .samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
 .sample{display:grid;grid-template-columns:118px minmax(0,1fr);border-radius:14px;overflow:hidden;background:var(--bg);color:var(--text);box-shadow:0 0 0 1px var(--border);font-size:14px}
-.sample .side{display:flex;flex-direction:column;gap:2px;padding:12px 8px;background:var(--surface);border-right:1px solid var(--border)}
+.sample .side{display:flex;flex-direction:column;gap:2px;padding:12px 8px;background:var(--second-surface);border-right:1px solid var(--border)}
 .sample .brand{display:flex;align-items:center;gap:8px;padding:0 6px 10px}
 .sample .logo{width:18px;height:18px;border-radius:5px;background:var(--accent)}
 .sample .nav{padding:5px 8px;border-radius:7px;color:var(--text-2)}
@@ -81,7 +81,7 @@ select{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:var
 .sample .muted{color:var(--text-3);font-size:13px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tags span{padding:2px 9px;border-radius:999px;font-size:13px;font-weight:500}
-.chart{display:flex;align-items:flex-end;gap:6px;height:70px;padding:8px 10px 0;border-radius:10px;background:var(--surface);box-shadow:inset 0 -1px 0 var(--track)}
+.chart{display:flex;align-items:flex-end;gap:6px;height:70px;padding:8px 10px 0;border-radius:10px;background:var(--third-surface);box-shadow:inset 0 -1px 0 var(--track)}
 .chart i{flex:1;border-radius:4px 4px 0 0}
 .rows{display:grid;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--border)}
 .rows span{display:flex;justify-content:space-between;padding:6px 10px;border-top:1px solid var(--border)}
@@ -214,8 +214,9 @@ footer p{max-width:80ch}
   <p>From Sanzo Wada, <i>A Dictionary of Color Combinations</i>, Vol. 1 (Seigensha, 2010). Colours are the book’s printed
     swatches, sampled from a scan and balanced to the paper. Names, CMYK and combinations come from its index, and each
     combination’s colours are in the order the book draws them. Each colour gets a 12-step scale, and the roles follow
-    60-30-10: the calmest colour tints the greys, a second carries navigation and selection, and the most vivid is a
-    scarce accent.</p>
+    60-30-10: the calmest colour tints the greys, a second carries navigation and selection, a third (in four-colour
+    combinations) tints one featured area, and the most vivid is a scarce accent. Two colours keep every surface grey
+    and select with a quiet accent.</p>
 </footer>
 
 <script src="wada.js"></script>
@@ -311,10 +312,13 @@ footer p{max-width:80ch}
     $('star').lastChild.textContent = starred ? 'Starred' : 'Star';
     $('greys').value = state.greys;
     const by = (role) => choice.colors.find((c) => c.role === role);
-    const second = by('second') ?? by('base');
-    const part = (c, share, use) => { const [fill, on] = solidOf(c.hex); return `<div style="flex:${share};background:${fill};color:${on}"><b>${share}% ${esc(c.role === 'base' && share === 30 ? 'base' : c.role)}</b>${esc(use)}</div>`; };
-    $('split').innerHTML = part(by('base'), 60, `${by('base').name}: the greys, page and panels`)
-      + part(second, 30, `${second.name}: navigation, selected`) + part(by('accent'), 10, `${by('accent').name}: actions`);
+    const part = (c, share, use) => { if (!c) return ''; const [fill, on] = solidOf(c.hex); return `<div style="flex:${share};background:${fill};color:${on}"><b>${share}% ${esc(c.role)}</b>${esc(use)}</div>`; };
+    // A bigger combination reaches further: see tokens() in palette.js.
+    const size = choice.colors.length;
+    $('split').innerHTML = part(by('base'), size === 2 ? 90 : 60, `${by('base').name}: the greys, page and panels`)
+      + part(by('second'), size === 4 ? 20 : 30, `${by('second')?.name}: navigation, selected`)
+      + part(by('third'), 10, `${by('third')?.name}: one featured area`)
+      + part(by('accent'), 10, `${by('accent').name}: ${size === 2 ? 'actions, selected' : 'actions'}`);
   }
 
   function drawSamples() {

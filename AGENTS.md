@@ -32,14 +32,30 @@ choice rather than picking one yourself.
 - **Base, about 60%:** in a dark theme the combination's darkest calm colour, in a light theme its lightest, or else
   its calmest. It isn't used as a fill: it tints the greys, so page, panels and controls carry the palette. A base that
   suits its theme lends the greys more of its colour: that's what makes a dark theme from Deep Indigo look indigo.
-- **Second, about 30%:** everything selected or pressed: `--second-soft` behind the selected item, sidebar row, tab,
-  chip or toggle, with `--second-line` as its outline. Use one colour for every kind of selection.
+- **Second, about 30%:** navigation and everything selected or pressed. `--second-surface` is the background of
+  navigation, such as a sidebar: a panel tinted by the second colour, at the greys' surface lightness so text reads the
+  same on it. `--second-soft` goes behind the selected item, sidebar row, tab, chip or toggle, with `--second-line` as
+  its outline. Use one colour for every kind of selection.
+- **Third, four-colour combinations only:** tints one featured area of its own, `--third-surface`, such as a preview,
+  a hero or a chart's panel, as Material's tertiary colour balances the other two. `--third-soft` and `--third-text`
+  are for things inside it. Not for actions or selection.
 - **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches
   that are on, progress. Never for labels, icons or selection, or it stops meaning "act".
+
+**A bigger combination reaches further,** so two, three and four colours look different:
+
+| Colours | Surfaces | Selection | Actions |
+|---|---|---|---|
+| 2 | All greys, tinted by the base | A quiet accent (`--second-*` follow the accent), as macOS does | Accent |
+| 3 | Greys, and navigation tinted by the second colour | Second colour | Accent |
+| 4 | As three, and one featured area tinted by the third | Second colour | Accent |
+
+With fewer colours, `--second-surface` and `--third-surface` equal `--surface`, so a project can use them always.
 - **Categories** (file types, labels, statuses) use `--cat-1` ... `--cat-4`, steady green, blue, purple and amber
   turned up to 15 degrees toward the accent, as Material harmonizes colours. They don't come from the palette, so
   they never look like actions and stay the same when the palette changes. `--warning` keeps clear of the accent.
-- **Every palette colour** can also be a tag or chart series (`--c1` ... `--c4`).
+- **Every palette colour** can also be a tag or chart series (`--c1` ... `--c4`). In a four-colour combination `--c3`
+  is the third colour; in a three-colour one it's the base.
 
 Don't spread the accent onto large areas, and don't fill large areas with the solid colours or strong tints: a selected
 card or row gets the quiet `--second-soft`, and the matched greys do the rest. This is what keeps a vivid combination from looking loud, and a soft one
@@ -49,7 +65,9 @@ from looking washed out.
 
 | Token | Use |
 |---|---|
-| `--bg`, `--surface`, `--raised`, `--hover` | Page; panels, cards, sidebars; controls and inputs; hover |
+| `--bg`, `--surface`, `--raised`, `--hover` | Page; panels and cards; controls and inputs; hover |
+| `--second-surface` | Navigation, such as a sidebar: tinted by the second colour (grey with two colours) |
+| `--third-surface`, `--third-soft`, `--third-text` | One featured area, such as a preview or hero, a tint inside it and text in its colour (grey with fewer than four) |
 | `--border`, `--track` | Lines; strong lines and empty tracks |
 | `--text`, `--text-2`, `--text-3` | Body text; secondary (7:1); hints and counts (4.5:1) |
 | `--accent`, `--on-accent`, `--accent-hover` | Primary buttons and other filled accents, the text on them, their hover |
