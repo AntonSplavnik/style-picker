@@ -119,6 +119,15 @@
   }
 
   /**
+   * A panel tinted by a colour, for a sidebar or a preview: at the lightness of the greys' surface, so text reads on it
+   * as it does on --surface, with enough chroma to carry the colour's hue across a large area.
+   */
+  function tinted(hex, dark) {
+    const [, C, H] = hexToOklch(hex);
+    return dark ? oklch(DARK[1], Math.min(C * 0.4, 0.05), H) : oklch(LIGHT[1] - 0.006, Math.min(C * 0.35, 0.035), H);
+  }
+
+  /**
    * Turns a hue toward the accent, as Material's harmonize does: by half the difference, at most 15 degrees. Colours
    * that aren't the palette's, such as categories and warnings, then sit with it rather than against it.
    */
@@ -184,21 +193,34 @@
     return l && d ? { light: l, dark: d } : null;
   }
 
-  /** Every token for one theme. `hexes` are in role order: accent first, base last. */
+  /**
+   * Every token for one theme. `hexes` are in role order: accent first, base last.
+   *
+   * How far a combination reaches depends on its size, so a bigger one shows more of itself:
+   * - Two colours: the base tints the greys and the accent marks actions. There's no second colour, so selection takes
+   *   a quiet form of the accent, as macOS's accent colour does.
+   * - Three: the second colour also tints navigation (--second-surface, for a sidebar) and marks selection.
+   * - Four: the third colour tints one large area of its own, such as a preview or a hero (--third-surface), as
+   *   Material's tertiary colour balances the other two. With fewer colours those tokens stay grey.
+   */
   function tokens(hexes, { greys = 'matched', mode = 'light' } = {}) {
     const dark = mode === 'dark';
+    const count = hexes.length;
+    const sel = count >= 3 ? 1 : 0;
     const n = greyScale(hexes[hexes.length - 1], dark, greys);
     const scales = hexes.map((hex) => scale(hex, dark));
     const [, gC, gH] = hexToOklch(n[3]);
     const t = { bg: n[0], surface: n[1], raised: n[2], hover: n[3], border: n[5], track: n[7], text: n[11] };
-    const backs = [t.bg, t.surface, t.raised, t.hover];
+    t['second-surface'] = count >= 3 ? tinted(hexes[1], dark) : t.surface;
+    t['third-surface'] = count >= 4 ? tinted(hexes[2], dark) : t.surface;
+    const backs = [t.bg, t.surface, t.raised, t.hover, t['second-surface'], t['third-surface']];
     t['text-2'] = readable(dark ? 0.82 : 0.4, gC, gH, backs, 7, !dark);
-    t['text-3'] = n[10];
+    t['text-3'] = readable(hexToOklch(n[10])[0], gC, gH, backs, 4.5, !dark);
     // Text in a colour has to read on the page and on its own tints.
     const ink = (hex, against) => { const [l, c, h] = hexToOklch(hex); return readable(l, c, h, against, 4.5, !dark); };
     const mark = (hex, against) => { const [l, c, h] = hexToOklch(hex); return readable(l, c, h, against, 3, !dark); };
 
-    const [a, s] = [scales[0], scales[1]];
+    const [a, s] = [scales[0], scales[sel]];
     const [, , aH] = hexToOklch(hexes[0]);
     [t.accent, t['on-accent']] = solid(a[8]);
     t['accent-hover'] = a[9];
@@ -206,9 +228,13 @@
     t['accent-text'] = ink(a[10], [...backs, t['accent-soft']]);
     t['accent-line'] = mark(a[7], [t.bg, t.surface, t['accent-soft']]);
     [t.second, t['on-second']] = solid(s[8]);
-    t['second-soft'] = quiet(hexes[1], dark);
+    t['second-soft'] = quiet(hexes[sel], dark);
     t['second-text'] = ink(s[10], [...backs, t['second-soft']]);
-    t['second-line'] = mark(s[7], [t.bg, t.surface, t['second-soft']]);
+    t['second-line'] = mark(s[7], [t.bg, t.surface, t['second-surface'], t['second-soft']]);
+    if (count >= 4) {
+      t['third-soft'] = quiet(hexes[2], dark);
+      t['third-text'] = ink(scales[2][10], [...backs, t['third-soft']]);
+    } else [t['third-soft'], t['third-text']] = [t.raised, t['text-2']];
     // Categories and the warning aren't the palette's colours: steady hues, harmonized toward the accent.
     CATEGORY_HUES.forEach((hue, i) => {
       const h = harmonize(hue, aH);
@@ -244,6 +270,9 @@
       ['Text on second', 'on-second', 'second', 4.5],
       ['Focus ring, switch', 'accent-line', 'surface', 3],
       ['Selected outline', 'second-line', 'surface', 3],
+      ['Hints on the second surface', 'text-3', 'second-surface', 4.5],
+      ['Hints on the third surface', 'text-3', 'third-surface', 4.5],
+      ['Third-colour text on its tint', 'third-text', 'third-soft', 4.5],
       ['Warning', 'warning', 'surface', 4.5],
     ];
     for (let i = 1; t[`cat-${i}`]; i++) list.push([`Category ${i} on its tint`, `cat-${i}`, `cat-${i}-soft`, 4.5]);
@@ -297,12 +326,12 @@ ${block(dark, '  ')}
   function brief(th, { greys = 'matched' } = {}) {
     const roles = (choice, mode) => {
       const by = (role) => choice.colors.find((c) => c.role === role);
-      const second = by('second') ?? by('base');
+      const [second, third] = [by('second'), by('third')];
       return `${mode === 'light' ? 'Light' : 'Dark'} theme, Wada no. ${choice.number}:
 ${choice.colors.map((c, i) => `- ${c.role} (--c${i + 1}): ${c.name}, ${c.hex}`).join('\n')}
 - About 60%: the greys, tinted by ${by('base').name}. Page, panels, cards, controls, text.
-- About 30%: ${second.name} for navigation and selected states.
-- About 10%: ${by('accent').name}, only for what to act on.`;
+${second ? `- About 30%: ${second.name} tints navigation (--second-surface) and marks selected states.` : `- Two colours: every surface stays grey, and selection is a quiet ${by('accent').name}.`}
+${third ? `- ${third.name} tints one featured area (--third-surface), such as a preview or a hero.\n` : ''}- About 10%: ${by('accent').name}, only for what to act on${second ? '' : ', and as a quiet tint for selection'}.`;
     };
     return `# Palette: ${describe(th)}
 
@@ -314,7 +343,8 @@ ${roles(th.dark, 'dark')}
 
 Where they go (60-30-10):
 - About 60%: the greys, tinted by the base colour. Page, panels, cards, controls, text.
-- About 30%: the second colour, for everything selected or pressed: --second-soft behind the selected item, row, tab, chip or toggle, with --second-line as its outline. One colour for every kind of selection, so it's clear what "selected" looks like.
+- About 30%: the second colour. --second-surface is the background of navigation, such as a sidebar. --second-soft goes behind everything selected or pressed (item, row, tab, chip, toggle), with --second-line as its outline. One colour for every kind of selection, so it's clear what "selected" looks like. A two-colour combination has no second colour: --second-surface is grey and selection is a quiet accent.
+- A four-colour combination's third colour tints one featured area of its own, --third-surface, such as a preview, a hero or a chart's panel, with --third-soft and --third-text for things inside it. With fewer colours these stay grey.
 - About 10%: the accent, only for what to act on: primary buttons, links, focus rings, switches that are on, progress. Never for labels, icons or selection, or it stops meaning "act".
 - Large selected areas use the quiet tints --second-soft and --accent-soft, never solid colours: a strong tint fights the page around it.
 - File types, labels and other categories: --cat-1 to --cat-4 (green, blue, purple, amber, harmonized toward the accent), on --cat-N-soft for badges. They stay the same across palettes, so people learn them. Warnings: --warning, kept clear of the accent's hue.

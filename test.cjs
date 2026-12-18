@@ -35,14 +35,16 @@ for (const k of data.combinations) {
       for (let i = 1; i <= 4; i++) assert.ok(t[`c${i}`] && t[`c${i}-text`], `${k.number}: --c${i}`);
       const label = `${k.number} ${greys} ${mode}`;
       palettes++;
-      for (const back of ['bg', 'surface', 'raised', 'hover']) {
+      for (const back of ['bg', 'surface', 'raised', 'hover', 'second-surface', 'third-surface']) {
         need(t, 'text', back, 7, label);
+        need(t, 'third-text', back, 4.5, label);
         need(t, 'text-2', back, 7, label);
         need(t, 'text-3', back, 4.5, label);
         need(t, 'accent-text', back, 4.5, label);
         need(t, 'second-text', back, 4.5, label);
         for (let i = 1; i <= 4; i++) need(t, `c${i}-text`, back, 4.5, label);
       }
+      need(t, 'second-line', 'second-surface', 3, label);
       for (const back of ['bg', 'surface']) {
         need(t, 'accent-line', back, 3, label);
         need(t, 'second-line', back, 3, label);
@@ -58,6 +60,13 @@ for (const k of data.combinations) {
       need(t, 'accent-text', 'accent-soft', 4.5, label);
       need(t, 'text', 'second-soft', 4.5, label);
       need(t, 'second-text', 'second-soft', 4.5, label);
+      need(t, 'third-text', 'third-soft', 4.5, label);
+      // A bigger combination reaches further: two colours keep every surface grey, three tint navigation, four
+      // tint a third area too.
+      const size = k.colors.length;
+      if (size < 3) assert.equal(t['second-surface'], t.surface, `${label}: second surface`);
+      if (size < 4) assert.equal(t['third-surface'], t.surface, `${label}: third surface`);
+      if (size === 2) assert.equal(t['second-soft'], t['accent-soft'], `${label}: two colours select with the accent`);
       for (let i = 1; i <= 4; i++) {
         need(t, `c${i}-on`, `c${i}`, 4.5, label);
         need(t, `c${i}-text`, `c${i}-soft`, 4.5, label);
