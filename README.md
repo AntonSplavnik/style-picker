@@ -11,7 +11,7 @@ with the same hues.
   example, "Wada no. 176, pastel, warm greys". It runs `node cli.cjs 176 --pastel` from there.
 - **Check:** `node test.cjs`.
 
-Published copy: see the end of this file.
+Published copy (private to you until you share it): https://claude.ai/artifact/QkMq6iEJSMSuwreKDAXc14
 
 ## Rebuilding the data
 
