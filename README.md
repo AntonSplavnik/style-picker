@@ -6,10 +6,11 @@ contrast checked, and copy it as CSS, JSON or a brief for a coding agent. Each c
 (60-30-10: a base that tints the greys, a second colour for navigation and selection, a scarce accent) and a 12-step
 scale for every colour.
 
-- **Pick:** open `index.html` in a browser, straight from disk (`open index.html`). It needs no network.
-  `#no-176` at the end of the address opens combination 176.
+- **Pick:** open `index.html` in a browser, straight from disk (`open index.html`). It needs no network. Pick one
+  combination for the light theme and one for the dark. `#light-176-dark-155` at the end of the address opens that
+  pair.
 - **Hand it to an agent:** tell it to read `~/Documents/Programming/Projects/style-picker/AGENTS.md` and use, for
-  example, "Wada no. 155". It runs `node cli.cjs 155` from there.
+  example, "light 176, dark 155". It runs `node cli.cjs --light 176 --dark 155` from there.
 - **Check:** `node test.cjs`.
 
 ## Rebuilding the data

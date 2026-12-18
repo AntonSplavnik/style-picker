@@ -1,20 +1,26 @@
 # Universal style picker: notes for agents
 
 The 348 colour combinations of Sanzo Wada's *A Dictionary of Color Combinations*, and a way to turn any of them into
-design tokens for light and dark themes. A person picks a combination in `index.html` and refers you to it, usually
-as "Wada no. 155" or "No. 155, neutral greys". Your job is then to use that palette, not to invent colours.
+design tokens for light and dark themes. A person picks one combination for the light theme and one for the dark in
+`index.html`, and refers you to them, usually as "light 176, dark 155" (or one number for both). Your job is then to
+use those palettes, not to invent colours.
 
 ## When you're told to use a palette
 
 Get its tokens from the command line, and paste the CSS into the project:
 
 ```sh
-node cli.cjs 155 --format brief                  # where each colour goes and what each token is for, with the CSS
-node cli.cjs 155 --format css
-node cli.cjs 155 --greys neutral --format css    # greys: matched (default), neutral, warm, cool
-node cli.cjs 155 --format json                   # roles, colours and both themes' tokens as data
-node cli.cjs 155 --format hex                    # the colours with their roles
+node cli.cjs --light 176 --dark 155 --format brief   # where each colour goes and what each token is for, with the CSS
+node cli.cjs --light 176 --dark 155 --format css
+node cli.cjs --light 176 --dark 155 --greys neutral --format css   # greys: matched (default), neutral, warm, cool
+node cli.cjs --light 176 --dark 155 --format json    # roles, colours and both themes' tokens as data
+node cli.cjs --light 176 --dark 155 --format hex     # each theme's colours with their roles
+node cli.cjs 155 --format css                        # one combination for both themes
 ```
+
+A combination rarely makes both a good light and a good dark theme, so the two are usually picked separately: one with
+a pale calm colour for light pages, one with a deep calm colour for dark pages. Both give the same token names, so the
+project's CSS doesn't change between them.
 
 The CSS is light by default and dark when the system asks, and `data-theme="light"` or `"dark"` on `<html>` forces
 either. Keep that structure. If the project already has its own token names, map these onto them and say so (Stash
@@ -23,9 +29,9 @@ choice rather than picking one yourself.
 
 ## Where the colours go: 60-30-10
 
-- **Base, about 60%:** the calmest colour of the combination (least chroma, furthest from middle lightness). It isn't
-  used as a fill: it tints the greys, so page, panels and controls carry the palette. In dark themes this is what
-  makes a palette with Deep Indigo look indigo.
+- **Base, about 60%:** in a dark theme the combination's darkest calm colour, in a light theme its lightest, or else
+  its calmest. It isn't used as a fill: it tints the greys, so page, panels and controls carry the palette. A base that
+  suits its theme lends the greys more of its colour: that's what makes a dark theme from Deep Indigo look indigo.
 - **Second, about 30%:** navigation and selected states: `--second-soft` behind the selected sidebar item, tab, chip or
   pressed toggle; `--second` for a filled selection.
 - **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches,
@@ -48,7 +54,7 @@ from looking washed out.
 | `--accent-text` | Links and accent-coloured text |
 | `--accent-line` | Focus rings, switches that are on, active borders (3:1) |
 | `--second`, `--on-second`, `--second-soft`, `--second-text` | The same set for the second colour: navigation and selection |
-| `--c1` ... `--c4`, `--cN-on` | Each colour as a solid fill, and text on it. `--c1` is the accent, the last is the base |
+| `--c1` ... `--c4`, `--cN-on` | Each colour as a solid fill, and text on it. `--c1` is the accent. Every theme has all four: a smaller combination repeats its second colour |
 | `--cN-soft`, `--cN-text` | A tint of the colour and text in it: tags and badges |
 | `--cN-1` ... `--cN-12`, `--grey-1` ... `--grey-12` | Each colour's full scale and the greys' (below) |
 
@@ -61,6 +67,7 @@ proves it for every combination and every choice of greys.
 ## Finding combinations
 
 ```sh
+node cli.cjs --list --size 3 --suits dark          # 3 colours that make a good dark theme (or --suits light)
 node cli.cjs --list --size 3 --light                # 3 colours, all light as printed
 node cli.cjs --list --has "Hermosa Pink"            # every combination with that colour
 node cli.cjs --list --family blue                   # with a colour from a family
@@ -86,16 +93,20 @@ and 135). Refer to those by id.
 
 ## How the palette becomes tokens
 
-- **Roles.** Base: the lowest score of chroma plus closeness to middle lightness. Accent: the highest chroma times
-  closeness to a lightness of 0.65, among the rest. The others keep the book's order. `pick()` returns the colours in
-  role order: accent first, base last.
+- **Fit.** A combination suits dark if it has a colour at OKLCH lightness 0.45 or less with chroma 0.13 or less, and
+  another at 0.5 or more with chroma 0.08 or more. It suits light if it has one at 0.8 or more with chroma 0.13 or less,
+  and another at 0.8 or less with chroma 0.08 or more. `suits()` says which.
+- **Roles, per theme.** Base: the darkest (dark) or lightest (light) colour that fits, or else the one with the lowest
+  chroma plus closeness to middle lightness. Accent: the highest chroma times closeness to a lightness of 0.7 (dark) or
+  0.6 (light), among the rest. The others keep the book's order. `pick(data, n, mode)` returns the colours in role
+  order: accent first, base last. `theme(data, { light, dark })` picks both.
 - **Scales.** Steps 1-8 sit at fixed OKLCH lightnesses for each theme and keep a share of the colour's chroma that
   grows from 10% to 84%. The light and dark ends keep more than plain mixing would, so tints don't turn grey ("don't let
   lightness kill saturation"). Step 9 is the book's colour itself in light themes. In dark themes, colours darker than
   0.56 are lifted to show on the page, and chroma drops 8%. Steps 11 and 12 move lightness until they reach 4.5:1 and
   9:1 on steps 1-5.
-- **Greys** take the base colour's hue and 20% (light) or 45% (dark) of its chroma, within limits, unless other greys
-  are asked for.
+- **Greys** take the base colour's hue and some of its chroma: 50% (light) or 80% (dark) when the base suits the theme,
+  otherwise 20% or 45%, within limits, unless other greys are asked for.
 - **Solids.** Dark or white text, whichever reads better. If neither reaches 4.5:1, the fill's lightness moves as little
   as needed, so `--accent` can differ slightly from the book's colour. `test.cjs` keeps that drift small.
 

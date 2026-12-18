@@ -5,16 +5,19 @@ const Palette = require('./palette.js');
 
 const HELP = `Universal style picker: the 348 colour combinations of Sanzo Wada's A Dictionary of Color Combinations.
 
-  node cli.cjs <number> [--greys matched|neutral|warm|cool] [--format brief|css|json|hex]
-      One combination, ready to use. Default format: brief, a note for an agent with the CSS in it.
-      Greys are matched to the palette's base colour unless you choose others.
-  node cli.cjs --list [--size 2|3|4] [--has "<colour name>"] [--family <word>] [--light]
+  node cli.cjs --light <number> --dark <number> [--greys matched|neutral|warm|cool] [--format brief|css|json|hex]
+      A theme: one combination for light and one for dark. Default format: brief, a note for an agent with the CSS.
+      Greys are matched to each theme's base colour unless you choose others.
+  node cli.cjs <number> [...]
+      The same combination for both themes.
+  node cli.cjs --list [--size 2|3|4] [--suits light|dark] [--has "<colour name>"] [--family <word>] [--light]
       Combinations, one per line: number, hexes, names. --light keeps those whose colours are all light as printed.
   node cli.cjs --color "<colour name>"
       One of the 159 colours: hex, CMYK, family and the combinations it's in.
 
 Examples:
-  node cli.cjs 155 --format css
+  node cli.cjs --light 176 --dark 155 --format css
+  node cli.cjs --list --size 3 --suits dark
   node cli.cjs --list --size 3 --has "Hermosa Pink"
 `;
 
@@ -43,22 +46,30 @@ if (!args.length || flag('help')) {
     (!size || k.colors.length === Number(size)) &&
     (!ids || k.colors.some((id) => ids.has(id))) &&
     (!family || k.colors.some((id) => data.colors[id - 1].family.toLowerCase().includes(family.toLowerCase()))) &&
+    (!value('suits') || Palette.suits(k.colors.map((id) => data.colors[id - 1].hex))[value('suits')]) &&
     (!flag('light') || k.colors.every((id) => Palette.hexToOklch(data.colors[id - 1].hex)[0] >= 0.72)));
   for (const k of rows) {
     const colors = k.colors.map((id) => data.colors[id - 1]);
-    console.log(`${String(k.number).padStart(3)}  ${colors.map((c) => c.hex).join(' ')}  ${colors.map((c) => c.name).join(', ')}`);
+    const fit = Palette.suits(colors.map((c) => c.hex));
+    const tag = [fit.light && 'light', fit.dark && 'dark'].filter(Boolean).join('+') || '-';
+    console.log(`${String(k.number).padStart(3)}  ${tag.padEnd(10)}  ${colors.map((c) => c.hex).join(' ')}  ${colors.map((c) => c.name).join(', ')}`);
   }
   console.error(`${rows.length} combinations`);
 } else {
-  const number = Number(args[0]);
-  const choice = Palette.pick(data, number);
-  if (!choice) fail(`There's no combination ${args[0]}. They're numbered 1 to 348.`);
+  const light = value('light') ?? (args[0].startsWith('--') ? undefined : args[0]);
+  const dark = value('dark') ?? light;
+  const theme = light && Palette.theme(data, { light: Number(light), dark: Number(dark) });
+  if (!theme) fail(`Give a combination number from 1 to 348, or --light <number> --dark <number>.`);
   const greys = value('greys', 'matched');
   if (!(greys in Palette.GREYS)) fail(`Greys can be ${Object.keys(Palette.GREYS).join(', ')}.`);
   const format = value('format', 'brief');
-  if (format === 'css') console.log(Palette.css(choice, { greys }));
-  else if (format === 'json') console.log(JSON.stringify(Palette.json(choice, { greys }), null, 2));
-  else if (format === 'hex') console.log(choice.colors.map((c) => `${c.hex}  ${c.role}  ${c.name}`).join('\n'));
-  else if (format === 'brief') console.log(Palette.brief(choice, { greys }));
+  if (format === 'css') console.log(Palette.css(theme, { greys }));
+  else if (format === 'json') console.log(JSON.stringify(Palette.json(theme, { greys }), null, 2));
+  else if (format === 'hex') {
+    for (const mode of ['light', 'dark']) {
+      console.log(`${mode}: no. ${theme[mode].number}`);
+      console.log(theme[mode].colors.map((c) => `  ${c.hex}  ${c.role}  ${c.name}`).join('\n'));
+    }
+  } else if (format === 'brief') console.log(Palette.brief(theme, { greys }));
   else fail('Formats: brief, css, json, hex.');
 }

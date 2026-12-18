@@ -20,13 +20,19 @@ const need = (t, fg, bg, ratio, label) => {
   const r = P.contrast(t[fg], t[bg]);
   if (r < ratio) failures.push(`${label}: ${fg} on ${bg} ${r.toFixed(2)}`);
 };
+let suitsDark = 0, suitsLight = 0;
 for (const k of data.combinations) {
-  const choice = P.pick(data, k.number);
-  assert.equal(choice.colors[0].role, 'accent');
-  assert.equal(choice.colors.at(-1).role, 'base');
-  for (const greys of Object.keys(P.GREYS)) {
-    for (const mode of ['light', 'dark']) {
+  for (const mode of ['light', 'dark']) {
+    const choice = P.pick(data, k.number, mode);
+    assert.equal(choice.colors[0].role, 'accent');
+    assert.equal(choice.colors.at(-1).role, 'base');
+    // A combination that suits a theme gives it a base of the right kind: deep for dark, pale for light.
+    const [baseL] = P.hexToOklch(choice.colors.at(-1).hex);
+    if (mode === 'dark' && choice.suits.dark) { suitsDark++; assert.ok(baseL <= 0.45, `${k.number}: dark base`); }
+    if (mode === 'light' && choice.suits.light) { suitsLight++; assert.ok(baseL >= 0.8, `${k.number}: light base`); }
+    for (const greys of Object.keys(P.GREYS)) {
       const t = P.tokens(choice.hexes, { greys, mode });
+      for (let i = 1; i <= 4; i++) assert.ok(t[`c${i}`] && t[`c${i}-text`], `${k.number}: --c${i}`);
       const label = `${k.number} ${greys} ${mode}`;
       palettes++;
       for (const back of ['bg', 'surface', 'raised', 'hover']) {
@@ -35,7 +41,7 @@ for (const k of data.combinations) {
         need(t, 'text-3', back, 4.5, label);
         need(t, 'accent-text', back, 4.5, label);
         need(t, 'second-text', back, 4.5, label);
-        choice.hexes.forEach((_, i) => need(t, `c${i + 1}-text`, back, 4.5, label));
+        for (let i = 1; i <= 4; i++) need(t, `c${i}-text`, back, 4.5, label);
       }
       for (const back of ['bg', 'surface']) need(t, 'accent-line', back, 3, label);
       need(t, 'on-accent', 'accent', 4.5, label);
@@ -44,14 +50,21 @@ for (const k of data.combinations) {
       need(t, 'accent-text', 'accent-soft', 4.5, label);
       need(t, 'text', 'second-soft', 4.5, label);
       need(t, 'second-text', 'second-soft', 4.5, label);
-      choice.hexes.forEach((_, i) => {
-        need(t, `c${i + 1}-on`, `c${i + 1}`, 4.5, label);
-        need(t, `c${i + 1}-text`, `c${i + 1}-soft`, 4.5, label);
-      });
+      for (let i = 1; i <= 4; i++) {
+        need(t, `c${i}-on`, `c${i}`, 4.5, label);
+        need(t, `c${i}-text`, `c${i}-soft`, 4.5, label);
+      }
       // In light, the accent is the book's colour unless text on it needed a nudge.
       if (mode === 'light') assert.ok(P.contrast(t.accent, choice.hexes[0]) < 1.5, `${label}: accent drifted from the book`);
     }
   }
 }
 assert.deepEqual(failures.slice(0, 20), [], `${failures.length} contrast failures`);
-console.log(`ok: 159 colours, 348 combinations, ${palettes} palettes keep every contrast promise`);
+
+// A theme of two combinations gives the same token names in both themes.
+const css = P.css(P.theme(data, { light: 176, dark: 2 }));
+const names = (part) => [...part.matchAll(/--([\w-]+):/g)].map((m) => m[1]).join();
+const [light, dark] = [css.slice(css.indexOf(':root {'), css.indexOf('@media')), css.slice(css.lastIndexOf(':root[data-theme="dark"]'))];
+assert.equal(names(light), names(dark));
+
+console.log(`ok: 159 colours, 348 combinations, ${palettes} theme palettes keep every contrast promise; ${suitsLight} suit light, ${suitsDark} suit dark`);

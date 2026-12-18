@@ -47,20 +47,41 @@
   // ---- roles, as in 60-30-10: a calm base for most of the screen, a second colour for navigation and
   // selection, and the most vivid one as a scarce accent
 
+  // A colour can be a theme's background family if it is dark and calm enough (dark), or light and calm enough (light).
+  const DARK_BASE = ([L, C]) => L <= 0.45 && C <= 0.13;
+  const LIGHT_BASE = ([L, C]) => L >= 0.8 && C <= 0.13;
+
   /**
-   * Which colour plays which part. The base is the calmest colour (little chroma, far from middle lightness): it tints
-   * the greys that fill most of the screen. The accent is the most vivid of the rest. The others keep the book's order.
+   * Which colour plays which part in one theme. The base fills most of the screen through the greys: in a dark theme
+   * the darkest calm colour, in a light theme the lightest, or else the calmest colour of all. The accent is the most
+   * vivid of the rest, judged against that theme's page. The others keep the book's order.
    * Returns indexes into `hexes`: accent first, base last.
    */
-  function roleOrder(hexes) {
+  function roleOrder(hexes, mode = 'light') {
     const lch = hexes.map(hexToOklch);
-    const calm = (i) => lch[i][1] + 0.15 * (1 - Math.abs(lch[i][0] - 0.5) * 2);
-    const vivid = (i) => lch[i][1] * (1 - Math.abs(lch[i][0] - 0.65));
     const all = hexes.map((_, i) => i);
-    const base = all.reduce((b, i) => (calm(i) < calm(b) ? i : b), 0);
+    const calm = (i) => lch[i][1] + 0.15 * (1 - Math.abs(lch[i][0] - 0.5) * 2);
+    const fits = all.filter((i) => (mode === 'dark' ? DARK_BASE : LIGHT_BASE)(lch[i]));
+    const base = fits.length
+      ? fits.reduce((b, i) => ((mode === 'dark' ? lch[i][0] + lch[i][1] < lch[b][0] + lch[b][1] : lch[i][0] - lch[i][1] > lch[b][0] - lch[b][1]) ? i : b))
+      : all.reduce((b, i) => (calm(i) < calm(b) ? i : b), 0);
+    const target = mode === 'dark' ? 0.7 : 0.6;
+    const vivid = (i) => lch[i][1] * (1 - Math.abs(lch[i][0] - target));
     const rest = all.filter((i) => i !== base);
     const accent = rest.reduce((b, i) => (vivid(i) > vivid(b) ? i : b), rest[0]);
     return [accent, ...rest.filter((i) => i !== accent), base];
+  }
+
+  /**
+   * Which themes a combination suits. Dark: it has a dark calm colour for the page and a colour that shows up on it.
+   * Light: it has a light calm colour for the page and a colour with enough depth to act on.
+   */
+  function suits(hexes) {
+    const lch = hexes.map(hexToOklch);
+    const others = (i) => lch.filter((_, k) => k !== i);
+    const dark = lch.some((c, i) => DARK_BASE(c) && others(i).some(([L, C]) => L >= 0.5 && C >= 0.08));
+    const light = lch.some((c, i) => LIGHT_BASE(c) && others(i).some(([L, C]) => L <= 0.8 && C >= 0.08));
+    return { dark, light };
   }
   const roleNames = (n) => Array.from({ length: n }, (_, k) => (k === 0 ? 'accent' : k === n - 1 ? 'base' : k === 1 ? 'second' : 'third'));
 
@@ -104,10 +125,16 @@
     return [...steps, nine, ten, text, strong];
   }
 
-  /** The greys, tinted by the base colour unless other greys are asked for. */
+  /**
+   * The greys, tinted by the base colour unless other greys are asked for. A base that suits the theme (a deep colour
+   * in dark, a pale one in light) lends them more of its colour, so the page is recognisably that colour.
+   */
   function greyScale(baseHex, dark, greys) {
-    const [, bC, bH] = hexToOklch(baseHex);
-    const [H, C] = GREYS[greys] ?? [bH, Math.min(Math.max(bC * (dark ? 0.45 : 0.2), 0.004), dark ? 0.035 : 0.018)];
+    const [bL, bC, bH] = hexToOklch(baseHex);
+    const fits = (dark ? DARK_BASE : LIGHT_BASE)([bL, bC]);
+    const share = dark ? (fits ? 0.8 : 0.45) : fits ? 0.5 : 0.2;
+    const most = dark ? (fits ? 0.05 : 0.035) : fits ? 0.03 : 0.018;
+    const [H, C] = GREYS[greys] ?? [bH, Math.min(Math.max(bC * share, 0.004), most)];
     const steps = (dark ? DARK : LIGHT).map((l) => oklch(l, C, H));
     const backs = steps.slice(0, 5);
     return [...steps, oklch(dark ? 0.6 : 0.62, C, H), oklch(dark ? 0.66 : 0.56, C, H),
@@ -115,10 +142,10 @@
   }
 
   /**
-   * One combination from the book, ready to use. `colors` is in role order (accent first, base last), `book` in the
-   * order the book draws them.
+   * One combination from the book, ready for one theme. `colors` is in role order for that theme (accent first, base
+   * last), `book` in the order the book draws them.
    */
-  function pick(data, number) {
+  function pick(data, number, mode = 'light') {
     const combo = data.combinations.find((c) => c.number === Number(number));
     if (!combo) return null;
     const book = combo.colors.map((id) => {
@@ -126,8 +153,14 @@
       return { id, name: c.name, family: c.family, cmyk: c.cmyk, hex: c.hex };
     });
     const names = roleNames(book.length);
-    const colors = roleOrder(book.map((c) => c.hex)).map((i, k) => ({ ...book[i], role: names[k] }));
-    return { number: combo.number, book, colors, hexes: colors.map((c) => c.hex) };
+    const colors = roleOrder(book.map((c) => c.hex), mode).map((i, k) => ({ ...book[i], role: names[k] }));
+    return { number: combo.number, mode, book, colors, hexes: colors.map((c) => c.hex), suits: suits(book.map((c) => c.hex)) };
+  }
+
+  /** A theme: one combination for light and one for dark, which may be the same. */
+  function theme(data, { light, dark }) {
+    const l = pick(data, light, 'light'), d = pick(data, dark ?? light, 'dark');
+    return l && d ? { light: l, dark: d } : null;
   }
 
   /** Every token for one theme. `hexes` are in role order: accent first, base last. */
@@ -153,6 +186,9 @@
     [t.second, t['on-second']] = solid(s[8]);
     t['second-soft'] = s[3];
     t['second-text'] = ink(s[10], [...backs, s[3]]);
+    // Every theme has --c1 to --c4, so a light and a dark combination of different sizes give the same tokens.
+    // Missing ones repeat the second colour.
+    while (scales.length < 4) scales.push(scales[1]);
     scales.forEach((sc, i) => {
       const c = `c${i + 1}`;
       [t[c], t[`${c}-on`]] = solid(sc[8]);
@@ -182,13 +218,16 @@
     });
   }
 
-  const describe = (choice) => `Wada no. ${choice.number}: ${choice.book.map((c) => c.name).join(', ')}`;
+  const one = (choice) => `Wada no. ${choice.number}: ${choice.book.map((c) => c.name).join(', ')}`;
+  const describe = (th) => (th.light.number === th.dark.number ? one(th.light) : `light ${one(th.light)}; dark ${one(th.dark)}`);
   const block = (t, indent) => Object.entries(t).map(([k, v]) => `${indent}--${k}: ${v};`).join('\n');
+  const rolesOf = (choice) => choice.colors.map((c) => `${c.role} ${c.name}`).join(', ');
 
   /** CSS for both themes: light by default, dark when the system asks, and data-theme on <html> to force either. */
-  function css(choice, { greys = 'matched' } = {}) {
-    const light = tokens(choice.hexes, { greys, mode: 'light' }), dark = tokens(choice.hexes, { greys, mode: 'dark' });
-    return `/* ${describe(choice)}. Greys: ${greys}. Roles: ${choice.colors.map((c) => `${c.role} ${c.name}`).join(', ')}.
+  function css(th, { greys = 'matched' } = {}) {
+    const light = tokens(th.light.hexes, { greys, mode: 'light' }), dark = tokens(th.dark.hexes, { greys, mode: 'dark' });
+    return `/* ${describe(th)}. Greys: ${greys}.
+   Light roles: ${rolesOf(th.light)}. Dark roles: ${rolesOf(th.dark)}.
    From Sanzo Wada, A Dictionary of Color Combinations. Made with the universal style picker. */
 :root {
   color-scheme: light;
@@ -206,50 +245,59 @@ ${block(dark, '  ')}
 }`;
   }
 
-  function json(choice, { greys = 'matched' } = {}) {
+  function json(th, { greys = 'matched' } = {}) {
+    const side = (choice) => ({ number: choice.number, colors: choice.colors.map(({ role, name, hex, cmyk }) => ({ role, name, hex, cmyk })) });
     return {
-      name: describe(choice),
+      name: describe(th),
       source: 'Sanzo Wada, A Dictionary of Color Combinations',
-      number: choice.number,
       greys,
-      colors: choice.colors.map(({ role, name, hex, cmyk }) => ({ role, name, hex, cmyk })),
-      tokens: { light: tokens(choice.hexes, { greys, mode: 'light' }), dark: tokens(choice.hexes, { greys, mode: 'dark' }) },
+      light: side(th.light),
+      dark: side(th.dark),
+      tokens: { light: tokens(th.light.hexes, { greys, mode: 'light' }), dark: tokens(th.dark.hexes, { greys, mode: 'dark' }) },
     };
   }
 
   /** A note to hand an agent: the colours, where each goes, what each token is for, and the CSS. */
-  function brief(choice, { greys = 'matched' } = {}) {
-    const n = choice.colors.length;
-    const by = (role) => choice.colors.find((c) => c.role === role);
-    return `# Palette: ${describe(choice)}
-
-From Sanzo Wada, *A Dictionary of Color Combinations*, combination no. ${choice.number}. Greys: ${greys}.
-
-Colours, by role:
+  function brief(th, { greys = 'matched' } = {}) {
+    const roles = (choice, mode) => {
+      const by = (role) => choice.colors.find((c) => c.role === role);
+      const second = by('second') ?? by('base');
+      return `${mode === 'light' ? 'Light' : 'Dark'} theme, Wada no. ${choice.number}:
 ${choice.colors.map((c, i) => `- ${c.role} (--c${i + 1}): ${c.name}, ${c.hex}`).join('\n')}
+- About 60%: the greys, tinted by ${by('base').name}. Page, panels, cards, controls, text.
+- About 30%: ${second.name} for navigation and selected states.
+- About 10%: ${by('accent').name}, only for what to act on.`;
+    };
+    return `# Palette: ${describe(th)}
+
+From Sanzo Wada, *A Dictionary of Color Combinations*. Greys: ${greys}. The light and dark themes ${th.light.number === th.dark.number ? 'share one combination' : 'use different combinations, each chosen for its theme'}; the token names are the same in both.
+
+${roles(th.light, 'light')}
+
+${roles(th.dark, 'dark')}
 
 Where they go (60-30-10):
-- About 60%: the greys, tinted by the base colour (${by('base').name}). Page, panels, cards, controls, text.
-- About 30%: ${n > 2 ? `the second colour (${by('second').name})` : 'the base colour'} for navigation and selected states: --second-soft behind selected rows, tabs and chips, --second for a filled selection.
-- About 10%: the accent (${by('accent').name}) only for what to act on: primary buttons, links, focus rings, switches, progress.
-- Categories, tags and chart series: --c1 to --c${n}. Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
+- About 60%: the greys, tinted by the base colour. Page, panels, cards, controls, text.
+- About 30%: the second colour, for navigation and selected states: --second-soft behind selected rows, tabs and chips, --second for a filled selection.
+- About 10%: the accent, only for what to act on: primary buttons, links, focus rings, switches, progress, the current item.
+- Categories, tags and chart series: --c1 to --c4 (a combination with fewer colours repeats its second colour). Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
 
 How to use the tokens:
 - Page --bg, panels and sidebars --surface, controls and inputs --raised, hover --hover, lines --border, strong lines and empty tracks --track.
 - Text --text; secondary --text-2; hints and counts --text-3.
-- Primary buttons --accent with --on-accent, hover --accent-hover. Selected with the accent --accent-soft. Links --accent-text. Focus rings and switches --accent-line.
+- Primary buttons --accent with --on-accent, hover --accent-hover. The current item --accent-soft. Links --accent-text. Focus rings and switches --accent-line.
 - Every colour also has a 12-step scale, --cN-1 to --cN-12, and the greys --grey-1 to --grey-12, laid out as Radix does: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8 borders, 9 solid, 10 solid hover, 11 text, 12 strong text.
 - Don't use a solid --cN or --cN-9 as a text colour; use --cN-text or --cN-11.
 
 Every text token reaches WCAG AA (4.5:1) on --bg, --surface, --raised and --hover in both themes, and on its own tint. --text-2 reaches 7:1, --accent-line 3:1, and every solid fill reaches 4.5:1 with its -on text.
 
 \`\`\`css
-${css(choice, { greys })}
+${css(th, { greys })}
 \`\`\`
 `;
   }
 
-  const api = { hexToOklch, oklch, contrast, luminance, readable, roleOrder, GREYS, scale, greyScale, pick, tokens, checks, describe, css, json, brief };
+  const api = { hexToOklch, oklch, contrast, luminance, readable, roleOrder, suits, GREYS, scale, greyScale, pick, theme, tokens, checks, describe, css, json, brief };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Palette = api;
 })(this);

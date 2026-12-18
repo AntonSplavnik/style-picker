@@ -32,6 +32,14 @@ svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,410px);gap:28px;align-items:start;max-width:1400px;margin:0 auto;padding:20px clamp(16px,4vw,40px) 56px}
 
 /* The combination on show */
+.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-bottom:14px}
+.slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;padding:10px 12px;border:0;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--border);text-align:left}
+.slot:hover{background:var(--raised)}
+.slot[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent-line);background:var(--accent-soft)}
+.slot .strip{grid-row:1/3;width:72px;height:40px}
+.slot b{font-size:15px}
+.slot span{font-size:13px;color:var(--text-2)}
+.fit{font-size:12px;color:var(--text-3)}
 .hero{display:flex;height:clamp(220px,40vh,400px);border-radius:18px;overflow:hidden}
 .hero.cross{display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);border-radius:0}
 .cross .block:nth-child(1){grid-area:1/2/2/4}.cross .block:nth-child(2){grid-area:2/1/3/3}
@@ -147,11 +155,13 @@ footer p{max-width:80ch}
 <header class="top">
   <h1>Universal style picker</h1>
   <p>The 348 colour combinations of Sanzo Wada’s <i>A Dictionary of Color Combinations</i>, turned into design tokens for
-    light and dark. Pick one, check it on the sample screens, and copy it for your project or hand it to an agent.</p>
+    light and dark. Pick one combination for the light theme and one for the dark, check them on the sample screens,
+    and copy the theme for your project or hand it to an agent.</p>
 </header>
 
 <main class="layout">
   <section aria-labelledby="number">
+    <div class="slots" id="slots" role="group" aria-label="Which theme you're picking for"></div>
     <div class="hero" id="hero"></div>
     <div class="about">
       <h2 id="number"></h2>
@@ -190,6 +200,7 @@ footer p{max-width:80ch}
       <input id="q" type="search" placeholder="A number or a colour name" aria-label="Search combinations" autocomplete="off">
       <div class="seg" id="size" role="group" aria-label="Colours in a combination"></div>
       <div class="seg" id="sort" role="group" aria-label="Order"></div>
+      <div class="seg" id="fit" role="group" aria-label="Which combinations"></div>
       <div class="seg"><button class="btn" id="starred" aria-pressed="false">Starred only</button></div>
       <button class="btn has" id="has" hidden></button>
       <details id="by-colour"><summary>Find by colour</summary><div class="families" id="families"></div></details>
@@ -221,18 +232,26 @@ footer p{max-width:80ch}
   };
   const lightness = new Map(DATA.combinations.map((k) => [k.number, k.colors.reduce((s, id) => s + P.hexToOklch(DATA.colors[id - 1].hex)[0], 0) / k.colors.length]));
 
-  let state, choice, list = [];
+  let state, choice, th, list = [];
+  const SLOTS = ['light', 'dark'];
+  const suitsOf = new Map(DATA.combinations.map((k) => [k.number, P.suits(k.colors.map((id) => DATA.colors[id - 1].hex))]));
+  const readHash = () => {
+    const both = location.hash.match(/^#light-(\d+)-dark-(\d+)$/);
+    if (both) return { light: Number(both[1]), dark: Number(both[2]) };
+    const one = location.hash.match(/^#no-(\d+)$/);
+    return one ? { [state.slot]: Number(one[1]) } : {};
+  };
   /** A colour and readable text on it. */
   const solidOf = (hex) => { const [, c, h] = P.hexToOklch(hex); const dark = P.oklch(0.22, Math.min(c, 0.05), h); return [hex, P.contrast('#ffffff', hex) > P.contrast(dark, hex) ? '#ffffff' : dark]; };
 
   function start() {
     state = {
-      number: 176, greys: 'matched', size: 'all', sort: 'book', q: '', starredOnly: false, has: 0, tab: 'brief',
+      light: 176, dark: 155, slot: 'light', greys: 'matched', size: 'all', sort: 'book', fit: 'slot', q: '', starredOnly: false, has: 0, tab: 'brief',
       ...store.get('state', {}),
     };
+    delete state.number;
     state.starred = store.get('starred', []);
-    const fromHash = Number((location.hash.match(/^#no-(\d+)$/) || [])[1]);
-    if (fromHash) state.number = fromHash;
+    Object.assign(state, readHash());
     $('q').value = state.q;
     drawFamilies();
     show();
@@ -244,21 +263,35 @@ footer p{max-width:80ch}
   }
 
   function select(number) {
-    state.number = number;
-    if (location.hash !== `#no-${number}`) history.replaceState(null, '', `#no-${number}`);
+    state[state.slot] = number;
     show();
     document.querySelector(`[data-n="${number}"]`)?.scrollIntoView({ block: 'nearest' });
   }
 
   function show() {
     if (!(state.greys in P.GREYS)) state.greys = 'matched';
-    choice = P.pick(DATA, state.number) ?? P.pick(DATA, (state.number = 176));
-    $('theme').textContent = P.css(choice, { greys: state.greys });
+    if (!SLOTS.includes(state.slot)) state.slot = 'light';
+    th = P.theme(DATA, { light: state.light, dark: state.dark }) ?? P.theme(DATA, { light: (state.light = 176), dark: (state.dark = 155) });
+    choice = th[state.slot];
+    const hash = `#light-${state.light}-dark-${state.dark}`;
+    if (location.hash !== hash) history.replaceState(null, '', hash);
+    $('theme').textContent = P.css(th, { greys: state.greys });
+    drawSlots();
     drawChosen();
     drawSamples();
     drawExport();
     drawList();
     save();
+  }
+
+  function drawSlots() {
+    $('slots').innerHTML = SLOTS.map((mode) => {
+      const c = th[mode];
+      return `<button class="slot" data-slot="${mode}" aria-pressed="${state.slot === mode}">
+        <span class="strip">${c.book.map((x) => `<i style="background:${x.hex}"></i>`).join('')}</span>
+        <b>${mode === 'light' ? 'Light' : 'Dark'} theme: No. ${c.number}</b>
+        <span>${state.slot === mode ? 'Picking now. Click a combination.' : 'Click to pick for this theme'}</span></button>`;
+    }).join('');
   }
 
   function drawChosen() {
@@ -268,7 +301,9 @@ footer p{max-width:80ch}
       const [, on] = solidOf(c.hex);
       return `<div class="block" style="background:${c.hex};color:${on}"><b>${esc(c.name)}</b><span>${c.hex}</span></div>`;
     }).join('');
-    $('number').innerHTML = `No. ${choice.number}<small>${choice.book.length} colours</small>`;
+    const fit = suitsOf.get(choice.number);
+    const fits = [fit.light && 'light', fit.dark && 'dark'].filter(Boolean);
+    $('number').innerHTML = `No. ${choice.number}<small>${choice.book.length} colours, for the ${state.slot} theme. ${fits.length ? `Suits ${fits.join(' and ')}.` : 'Suits neither theme well.'}</small>`;
     $('names').innerHTML = choice.colors.map((c) => `<li><i style="background:${c.hex}"></i><div><b>${esc(c.name)}</b> <span>${c.role === 'accent' ? 'accent' : c.role}</span></div><code>${c.hex}</code>
       <span></span><span>${esc(c.family)} · C${c.cmyk[0]} M${c.cmyk[1]} Y${c.cmyk[2]} K${c.cmyk[3]}</span><span></span></li>`).join('');
     const starred = state.starred.includes(choice.number);
@@ -283,13 +318,13 @@ footer p{max-width:80ch}
   }
 
   function drawSamples() {
-    const n = choice.colors.length;
     const tags = ['Textiles', 'Ceramics', 'Paper', 'Glass'];
     const heights = [78, 54, 92, 40, 66, 30, 84, 58];
     const modes = ['light', 'dark'].map((mode) => {
-      const t = P.tokens(choice.hexes, { greys: state.greys, mode });
+      const n = th[mode].colors.length;
+      const t = P.tokens(th[mode].hexes, { greys: state.greys, mode });
       const vars = Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
-      return { mode, t, html: `<div><p class="mode">${mode === 'light' ? 'Light' : 'Dark'}</p><div class="sample" style="${vars};color-scheme:${mode}">
+      return { mode, t, html: `<div><p class="mode">${mode === 'light' ? 'Light' : 'Dark'}, No. ${th[mode].number}</p><div class="sample" style="${vars};color-scheme:${mode}">
         <div class="side"><b class="brand"><span class="logo"></span>Studio</b><span class="nav on">Collections</span><span class="nav">Orders</span><span class="nav">Customers</span></div>
         <div class="page">
           <div><h4>Spring collection</h4><p class="muted">12 items, updated today</p></div>
@@ -312,10 +347,10 @@ footer p{max-width:80ch}
 
   function exportText() {
     const opts = { greys: state.greys };
-    if (state.tab === 'css') return P.css(choice, opts);
-    if (state.tab === 'json') return JSON.stringify(P.json(choice, opts), null, 2);
-    if (state.tab === 'hex') return choice.colors.map((c) => `${c.hex}  ${c.role}  ${c.name}`).join('\n');
-    return P.brief(choice, opts);
+    if (state.tab === 'css') return P.css(th, opts);
+    if (state.tab === 'json') return JSON.stringify(P.json(th, opts), null, 2);
+    if (state.tab === 'hex') return SLOTS.map((mode) => `${mode}: no. ${th[mode].number}\n${th[mode].colors.map((c) => `  ${c.hex}  ${c.role}  ${c.name}`).join('\n')}`).join('\n');
+    return P.brief(th, opts);
   }
 
   function drawExport() {
@@ -332,6 +367,7 @@ footer p{max-width:80ch}
     if (state.size !== 'all' && k.colors.length !== Number(state.size)) return false;
     if (state.starredOnly && !state.starred.includes(k.number)) return false;
     if (state.has && !k.colors.includes(state.has)) return false;
+    if (state.fit === 'slot' && !suitsOf.get(k.number)[state.slot]) return false;
     const q = state.q.trim().toLowerCase();
     if (!q) return true;
     if (/^\d+$/.test(q)) return String(k.number).startsWith(q);
@@ -344,6 +380,7 @@ footer p{max-width:80ch}
     };
     seg('size', [['all', 'All'], ['2', '2 colours'], ['3', '3 colours'], ['4', '4 colours']], 'size');
     seg('sort', [['book', 'Book order'], ['light', 'Lightest first']], 'sort');
+    seg('fit', [['slot', `Suit the ${state.slot} theme`], ['any', 'All combinations']], 'fit');
     $('starred').setAttribute('aria-pressed', String(state.starredOnly));
     $('starred').textContent = `Starred only (${state.starred.length})`;
     $('has').hidden = !state.has;
@@ -352,10 +389,11 @@ footer p{max-width:80ch}
     list = DATA.combinations.filter(matches);
     if (state.sort === 'light') list.sort((a, b) => lightness.get(b.number) - lightness.get(a.number));
     $('count').textContent = `${list.length} of 348 combinations`;
+    const tag = (n) => { const f = suitsOf.get(n); return [f.light && 'light', f.dark && 'dark'].filter(Boolean).join(' · '); };
     $('grid').innerHTML = list.length ? list.map((k) => `<button class="combo" data-n="${k.number}" aria-current="${k.number === choice.number}"
       aria-label="No. ${k.number}: ${esc(k.colors.map((id) => DATA.colors[id - 1].name).join(', '))}" title="${esc(k.colors.map((id) => DATA.colors[id - 1].name).join(', '))}">
       <span class="strip">${k.colors.map((id) => `<i style="background:${DATA.colors[id - 1].hex}"></i>`).join('')}</span>
-      <small>No. ${k.number}${state.starred.includes(k.number) ? STAR : ''}</small></button>`).join('')
+      <small>No. ${k.number}${state.starred.includes(k.number) ? STAR : ''}</small><span class="fit">${tag(k.number)}</span></button>`).join('')
       : '<p class="empty">No combination matches. Clear the search or the filters.</p>';
   }
 
@@ -369,6 +407,8 @@ footer p{max-width:80ch}
   $('grid').addEventListener('click', (e) => { const b = e.target.closest('[data-n]'); if (b) select(Number(b.dataset.n)); });
   $('size').addEventListener('click', (e) => { const b = e.target.closest('[data-size]'); if (b) { state.size = b.dataset.size; show(); } });
   $('sort').addEventListener('click', (e) => { const b = e.target.closest('[data-sort]'); if (b) { state.sort = b.dataset.sort; show(); } });
+  $('fit').addEventListener('click', (e) => { const b = e.target.closest('[data-fit]'); if (b) { state.fit = b.dataset.fit; show(); } });
+  $('slots').addEventListener('click', (e) => { const b = e.target.closest('[data-slot]'); if (b) { state.slot = b.dataset.slot; show(); } });
   $('families').addEventListener('click', (e) => { const b = e.target.closest('[data-id]'); if (b) { const id = Number(b.dataset.id); state.has = state.has === id ? 0 : id; show(); } });
   $('has').addEventListener('click', () => { state.has = 0; show(); });
   $('starred').addEventListener('click', () => { state.starredOnly = !state.starredOnly; show(); });
@@ -386,7 +426,7 @@ footer p{max-width:80ch}
     const text = exportText();
     try {
       await navigator.clipboard.writeText(text);
-      $('said').textContent = `Copied No. ${choice.number} as ${state.tab === 'brief' ? 'a brief for an agent' : state.tab.toUpperCase()}.`;
+      $('said').textContent = `Copied the theme (light No. ${th.light.number}, dark No. ${th.dark.number}) as ${state.tab === 'brief' ? 'a brief for an agent' : state.tab.toUpperCase()}.`;
     } catch {
       getSelection().selectAllChildren($('out'));
       $('said').textContent = 'Copying isn’t allowed here. The text is selected: press ⌘C.';
@@ -399,7 +439,7 @@ footer p{max-width:80ch}
     else return;
     e.preventDefault();
   });
-  addEventListener('hashchange', () => { const n = Number((location.hash.match(/^#no-(\d+)$/) || [])[1]); if (n && n !== state.number) select(n); });
+  addEventListener('hashchange', () => { const from = readHash(); if (SLOTS.some((m) => from[m] && from[m] !== state[m])) { Object.assign(state, from); show(); } });
 
   start();
 }
