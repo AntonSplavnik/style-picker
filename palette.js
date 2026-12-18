@@ -283,6 +283,20 @@
     });
   }
 
+  /**
+   * Motion tokens, the same in every theme. GUIDE.md, "Motion", says what they're for: ease-out for anything entering
+   * or responding, leaving faster than entering, and no motion for what people do hundreds of times a day.
+   */
+  const MOTION = {
+    'ease-out': 'cubic-bezier(0.23, 1, 0.32, 1)',
+    'ease-in-out': 'cubic-bezier(0.77, 0, 0.175, 1)',
+    'ease-drawer': 'cubic-bezier(0.32, 0.72, 0, 1)',
+    'duration-press': '120ms',
+    'duration-exit': '150ms',
+    'duration-enter': '200ms',
+    'duration-move': '300ms',
+  };
+
   const one = (choice) => `Wada no. ${choice.number}: ${choice.book.map((c) => c.name).join(', ')}`;
   const describe = (th) => (th.light.number === th.dark.number ? one(th.light) : `light ${one(th.light)}; dark ${one(th.dark)}`);
   const block = (t, indent) => Object.entries(t).map(([k, v]) => `${indent}--${k}: ${v};`).join('\n');
@@ -307,6 +321,10 @@ ${block(dark, '    ')}
 :root[data-theme="dark"] {
   color-scheme: dark;
 ${block(dark, '  ')}
+}
+/* Motion, the same in both themes: see GUIDE.md. With prefers-reduced-motion, keep fades and drop movement. */
+:root {
+${block(MOTION, '  ')}
 }`;
   }
 
@@ -319,6 +337,7 @@ ${block(dark, '  ')}
       light: side(th.light),
       dark: side(th.dark),
       tokens: { light: tokens(th.light.hexes, { greys, mode: 'light' }), dark: tokens(th.dark.hexes, { greys, mode: 'dark' }) },
+      motion: { ...MOTION },
     };
   }
 
@@ -351,13 +370,28 @@ Where they go (60-30-10):
 - The palette's own colours as categories, tags and chart series: --c1 to --c4 (a combination with fewer colours repeats its second colour). Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
 
 How to use the tokens:
-- Page --bg, panels and sidebars --surface, controls and inputs --raised, hover --hover, lines --border, strong lines and empty tracks --track.
+- Page --bg, panels and cards --surface, sidebars and other navigation --second-surface, a featured area (preview, hero) --third-surface, controls and inputs --raised, hover --hover, lines --border, strong lines and empty tracks --track.
 - Text --text; secondary --text-2; hints and counts --text-3.
-- Primary buttons --accent with --on-accent, hover --accent-hover. The current item --accent-soft. Links --accent-text. Focus rings and switches --accent-line.
+- Primary buttons --accent with --on-accent, hover --accent-hover. Selected and current items --second-soft with a --second-line outline. Links --accent-text. Focus rings and switches --accent-line.
 - Every colour also has a 12-step scale, --cN-1 to --cN-12, and the greys --grey-1 to --grey-12, laid out as Radix does: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8 borders, 9 solid, 10 solid hover, 11 text, 12 strong text.
 - Don't use a solid --cN or --cN-9 as a text colour; use --cN-text or --cN-11.
 
-Every text token reaches WCAG AA (4.5:1) on --bg, --surface, --raised and --hover in both themes, and on its own tint. --text-2 reaches 7:1, --accent-line 3:1, and every solid fill reaches 4.5:1 with its -on text.
+Using it well (the full guide with sources is GUIDE.md in the style picker):
+- Neutral by default, colour for meaning: what to act on, where you are, what's selected, what needs attention. One meaning per colour, everywhere.
+- One primary (accent) button per view. Secondary buttons are --raised with --text, not grey text, so they don't look disabled.
+- Never colour alone: a selected row also has an outline or weight, an error a message, a category its name.
+- Large areas get greys or quiet tints only. Colourful content (images, 3D, charts) sits on calm surroundings.
+- Hover never uses the accent or the second colour; it's --hover.
+- The palette's colours all appear together only in brand moments (logo, empty states, onboarding) and chart series.
+
+Motion (the CSS ends with --ease-* and --duration-* tokens):
+- Animate only what appears, leaves or is pressed: toasts, menus, popovers, dialogs, a switch's knob, content that arrives while on screen. Enter 200ms, leave 150ms, with --ease-out. Never ease-in.
+- Hover, selection, keyboard navigation, shortcuts, sorting, filtering and tab switches change at once: people do them hundreds of times a day.
+- Compact buttons press to scale(0.97) over 120ms; wide rows and cards don't scale.
+- Only transform and opacity move. Never scale from 0: start at 0.95 with opacity 0. Use transitions and @starting-style, so motion can be interrupted.
+- prefers-reduced-motion: keep fades, drop movement and scaling.
+
+Every text token reaches WCAG AA (4.5:1) on --bg, --surface, --second-surface, --third-surface, --raised and --hover in both themes, and on its own tint. --text-2 reaches 7:1, --accent-line 3:1, and every solid fill reaches 4.5:1 with its -on text.
 
 \`\`\`css
 ${css(th, { greys })}
@@ -365,7 +399,7 @@ ${css(th, { greys })}
 `;
   }
 
-  const api = { hexToOklch, oklch, contrast, luminance, readable, roleOrder, suits, GREYS, scale, greyScale, pick, theme, tokens, checks, describe, css, json, brief };
+  const api = { hexToOklch, oklch, contrast, luminance, readable, roleOrder, suits, GREYS, MOTION, scale, greyScale, pick, theme, tokens, checks, describe, css, json, brief };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Palette = api;
 })(this);

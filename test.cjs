@@ -81,7 +81,12 @@ assert.deepEqual(failures.slice(0, 20), [], `${failures.length} contrast failure
 // A theme of two combinations gives the same token names in both themes.
 const css = P.css(P.theme(data, { light: 176, dark: 2 }));
 const names = (part) => [...part.matchAll(/--([\w-]+):/g)].map((m) => m[1]).join();
-const [light, dark] = [css.slice(css.indexOf(':root {'), css.indexOf('@media')), css.slice(css.lastIndexOf(':root[data-theme="dark"]'))];
+const motionAt = css.indexOf('/* Motion');
+const [light, dark] = [css.slice(css.indexOf(':root {'), css.indexOf('@media')), css.slice(css.lastIndexOf(':root[data-theme="dark"]'), motionAt)];
 assert.equal(names(light), names(dark));
+// Motion comes once, after both themes, and matches what GUIDE.md shows.
+assert.deepEqual(names(css.slice(motionAt)).split(','), Object.keys(P.MOTION));
+const guide = require('node:fs').readFileSync(require('node:path').join(__dirname, 'GUIDE.md'), 'utf8');
+for (const [k, v] of Object.entries(P.MOTION)) assert.ok(guide.includes(`--${k}: ${v};`), `GUIDE.md shows --${k}: ${v}`);
 
 console.log(`ok: 159 colours, 348 combinations, ${palettes} theme palettes keep every contrast promise; ${suitsLight} suit light, ${suitsDark} suit dark`);
