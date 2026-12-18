@@ -32,14 +32,17 @@ choice rather than picking one yourself.
 - **Base, about 60%:** in a dark theme the combination's darkest calm colour, in a light theme its lightest, or else
   its calmest. It isn't used as a fill: it tints the greys, so page, panels and controls carry the palette. A base that
   suits its theme lends the greys more of its colour: that's what makes a dark theme from Deep Indigo look indigo.
-- **Second, about 30%:** navigation and selected states: `--second-soft` behind the selected sidebar item, tab, chip or
-  pressed toggle; `--second` for a filled selection.
-- **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches,
-  progress, the current item.
-- **Every colour** is also a category colour (`--c1` ... `--c4`) for tags and chart series.
+- **Second, about 30%:** everything selected or pressed: `--second-soft` behind the selected item, sidebar row, tab,
+  chip or toggle, with `--second-line` as its outline. Use one colour for every kind of selection.
+- **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches
+  that are on, progress. Never for labels, icons or selection, or it stops meaning "act".
+- **Categories** (file types, labels, statuses) use `--cat-1` ... `--cat-4`, steady green, blue, purple and amber
+  turned up to 15 degrees toward the accent, as Material harmonizes colours. They don't come from the palette, so
+  they never look like actions and stay the same when the palette changes. `--warning` keeps clear of the accent.
+- **Every palette colour** can also be a tag or chart series (`--c1` ... `--c4`).
 
-Don't spread the accent onto large areas, and don't fill large areas with the solid colours: tints (`-soft`, scale
-steps 2-4) and the matched greys do that job. This is what keeps a vivid combination from looking loud, and a soft one
+Don't spread the accent onto large areas, and don't fill large areas with the solid colours or strong tints: a selected
+card or row gets the quiet `--second-soft`, and the matched greys do the rest. This is what keeps a vivid combination from looking loud, and a soft one
 from looking washed out.
 
 ## What the tokens are for
@@ -50,10 +53,12 @@ from looking washed out.
 | `--border`, `--track` | Lines; strong lines and empty tracks |
 | `--text`, `--text-2`, `--text-3` | Body text; secondary (7:1); hints and counts (4.5:1) |
 | `--accent`, `--on-accent`, `--accent-hover` | Primary buttons and other filled accents, the text on them, their hover |
-| `--accent-soft` | The current item, pressed accent states. Only `--text` or `--accent-text` on it |
+| `--accent-soft` | A quiet accent tint, rarely needed. Only `--text` or `--accent-text` on it |
 | `--accent-text` | Links and accent-coloured text |
 | `--accent-line` | Focus rings, switches that are on, active borders (3:1) |
-| `--second`, `--on-second`, `--second-soft`, `--second-text` | The same set for the second colour: navigation and selection |
+| `--second`, `--on-second`, `--second-soft`, `--second-text`, `--second-line` | The second colour: selected and pressed states, their text and outline |
+| `--cat-1` ... `--cat-4`, `--cat-N-soft` | Category colours for file types, labels and statuses, and tints behind them |
+| `--warning` | Warnings, never the accent's hue |
 | `--c1` ... `--c4`, `--cN-on` | Each colour as a solid fill, and text on it. `--c1` is the accent. Every theme has all four: a smaller combination repeats its second colour |
 | `--cN-soft`, `--cN-text` | A tint of the colour and text in it: tags and badges |
 | `--cN-1` ... `--cN-12`, `--grey-1` ... `--grey-12` | Each colour's full scale and the greys' (below) |

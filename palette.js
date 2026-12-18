@@ -109,6 +109,27 @@
     return [fill, on(fill)];
   }
 
+  /**
+   * A quiet tint of a colour for large selected areas, such as a selected card or row. Radix's light steps stay near
+   * 0.03 chroma; a tint stronger than that fights the page around it.
+   */
+  function quiet(hex, dark) {
+    const [, C, H] = hexToOklch(hex);
+    return dark ? oklch(0.28, Math.min(C * 0.4, 0.055), H) : oklch(0.94, Math.min(C * 0.35, 0.04), H);
+  }
+
+  /**
+   * Turns a hue toward the accent, as Material's harmonize does: by half the difference, at most 15 degrees. Colours
+   * that aren't the palette's, such as categories and warnings, then sit with it rather than against it.
+   */
+  function harmonize(hue, toward) {
+    const diff = ((toward - hue + 540) % 360) - 180;
+    return (hue + Math.sign(diff) * Math.min(Math.abs(diff) * 0.5, 15) + 360) % 360;
+  }
+
+  /** Four steady category hues: green, blue, purple and amber. Stable across palettes, so people learn them. */
+  const CATEGORY_HUES = [145, 245, 315, 75];
+
   /** One colour's 12 steps for one theme. In light, step 9 is the book's colour itself. */
   function scale(hex, dark) {
     const [L, C, H] = hexToOklch(hex);
@@ -178,14 +199,26 @@
     const mark = (hex, against) => { const [l, c, h] = hexToOklch(hex); return readable(l, c, h, against, 3, !dark); };
 
     const [a, s] = [scales[0], scales[1]];
+    const [, , aH] = hexToOklch(hexes[0]);
     [t.accent, t['on-accent']] = solid(a[8]);
     t['accent-hover'] = a[9];
-    t['accent-soft'] = a[3];
-    t['accent-text'] = ink(a[10], [...backs, a[3]]);
-    t['accent-line'] = mark(a[7], [t.bg, t.surface, a[3]]);
+    t['accent-soft'] = quiet(hexes[0], dark);
+    t['accent-text'] = ink(a[10], [...backs, t['accent-soft']]);
+    t['accent-line'] = mark(a[7], [t.bg, t.surface, t['accent-soft']]);
     [t.second, t['on-second']] = solid(s[8]);
-    t['second-soft'] = s[3];
-    t['second-text'] = ink(s[10], [...backs, s[3]]);
+    t['second-soft'] = quiet(hexes[1], dark);
+    t['second-text'] = ink(s[10], [...backs, t['second-soft']]);
+    t['second-line'] = mark(s[7], [t.bg, t.surface, t['second-soft']]);
+    // Categories and the warning aren't the palette's colours: steady hues, harmonized toward the accent.
+    CATEGORY_HUES.forEach((hue, i) => {
+      const h = harmonize(hue, aH);
+      t[`cat-${i + 1}-soft`] = dark ? oklch(0.28, 0.045, h) : oklch(0.95, 0.03, h);
+      t[`cat-${i + 1}`] = dark ? readable(0.78, 0.11, h, [...backs, t[`cat-${i + 1}-soft`]], 4.5, false)
+        : readable(0.5, 0.12, h, [...backs, t[`cat-${i + 1}-soft`]], 4.5, true);
+    });
+    // Amber unless the accent is itself orange or amber; then a yellower amber, so a warning never looks like an action.
+    const warnHue = Math.abs(((aH - 60 + 540) % 360) - 180) < 35 ? 95 : 65;
+    t.warning = dark ? readable(0.82, 0.13, warnHue, backs, 4.5, false) : readable(0.55, 0.13, warnHue, backs, 4.5, true);
     // Every theme has --c1 to --c4, so a light and a dark combination of different sizes give the same tokens.
     // Missing ones repeat the second colour.
     while (scales.length < 4) scales.push(scales[1]);
@@ -210,7 +243,10 @@
       ['Text on accent', 'on-accent', 'accent', 4.5],
       ['Text on second', 'on-second', 'second', 4.5],
       ['Focus ring, switch', 'accent-line', 'surface', 3],
+      ['Selected outline', 'second-line', 'surface', 3],
+      ['Warning', 'warning', 'surface', 4.5],
     ];
+    for (let i = 1; t[`cat-${i}`]; i++) list.push([`Category ${i} on its tint`, `cat-${i}`, `cat-${i}-soft`, 4.5]);
     for (let i = 1; t[`c${i}`]; i++) list.push([`Colour ${i} text on its tint`, `c${i}-text`, `c${i}-soft`, 4.5], [`Text on colour ${i}`, `c${i}-on`, `c${i}`, 4.5]);
     return list.map(([label, fg, bg, need]) => {
       const ratio = contrast(t[fg], t[bg]);
@@ -278,9 +314,11 @@ ${roles(th.dark, 'dark')}
 
 Where they go (60-30-10):
 - About 60%: the greys, tinted by the base colour. Page, panels, cards, controls, text.
-- About 30%: the second colour, for navigation and selected states: --second-soft behind selected rows, tabs and chips, --second for a filled selection.
-- About 10%: the accent, only for what to act on: primary buttons, links, focus rings, switches, progress, the current item.
-- Categories, tags and chart series: --c1 to --c4 (a combination with fewer colours repeats its second colour). Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
+- About 30%: the second colour, for everything selected or pressed: --second-soft behind the selected item, row, tab, chip or toggle, with --second-line as its outline. One colour for every kind of selection, so it's clear what "selected" looks like.
+- About 10%: the accent, only for what to act on: primary buttons, links, focus rings, switches that are on, progress. Never for labels, icons or selection, or it stops meaning "act".
+- Large selected areas use the quiet tints --second-soft and --accent-soft, never solid colours: a strong tint fights the page around it.
+- File types, labels and other categories: --cat-1 to --cat-4 (green, blue, purple, amber, harmonized toward the accent), on --cat-N-soft for badges. They stay the same across palettes, so people learn them. Warnings: --warning, kept clear of the accent's hue.
+- The palette's own colours as categories, tags and chart series: --c1 to --c4 (a combination with fewer colours repeats its second colour). Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
 
 How to use the tokens:
 - Page --bg, panels and sidebars --surface, controls and inputs --raised, hover --hover, lines --border, strong lines and empty tracks --track.

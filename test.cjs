@@ -43,7 +43,15 @@ for (const k of data.combinations) {
         need(t, 'second-text', back, 4.5, label);
         for (let i = 1; i <= 4; i++) need(t, `c${i}-text`, back, 4.5, label);
       }
-      for (const back of ['bg', 'surface']) need(t, 'accent-line', back, 3, label);
+      for (const back of ['bg', 'surface']) {
+        need(t, 'accent-line', back, 3, label);
+        need(t, 'second-line', back, 3, label);
+      }
+      for (const back of ['bg', 'surface', 'raised', 'hover']) {
+        need(t, 'warning', back, 4.5, label);
+        for (let i = 1; i <= 4; i++) need(t, `cat-${i}`, back, 4.5, label);
+      }
+      for (let i = 1; i <= 4; i++) need(t, `cat-${i}`, `cat-${i}-soft`, 4.5, label);
       need(t, 'on-accent', 'accent', 4.5, label);
       need(t, 'on-second', 'second', 4.5, label);
       need(t, 'text', 'accent-soft', 4.5, label);
