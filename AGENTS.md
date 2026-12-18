@@ -63,7 +63,8 @@ and 135). Refer to those by id.
 - `palette.js`: colour maths (OKLCH, WCAG contrast), the pastel version, which colour plays which part, and the tokens.
   Works in the browser (`window.Palette`) and in Node (`require`). The page and the CLI both use it, so they agree.
 - `cli.cjs`: the command line above. `test.cjs`: checks the data against the book and the contrast promises.
-- `index.html`: the picker. Open it from disk, or the published copy (README.md).
+- `index.html`: the picker. Open it from disk; it loads nothing from the network.
+- `fonts/`: the Latin letters of Shippori Mincho B1 and Zen Kaku Gothic New, with their licences (SIL OFL 1.1).
 - `source/`: how the data was read from the book, to check it or rebuild it.
 
 ## How the palette becomes tokens

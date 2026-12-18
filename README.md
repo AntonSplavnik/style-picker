@@ -5,13 +5,11 @@ dark. Browse them, star favourites, find them by colour, see each one on light a
 contrast checked, and copy it as CSS, JSON or a brief for a coding agent. Every combination also has a pastel version
 with the same hues.
 
-- **Pick:** open `index.html` in a browser (it works straight from disk), or the published copy on claude.ai (link
-  below). `#no-176` in the address opens combination 176.
+- **Pick:** open `index.html` in a browser, straight from disk (`open index.html`). It needs no network.
+  `#no-176` at the end of the address opens combination 176.
 - **Hand it to an agent:** tell it to read `~/Documents/Programming/Projects/style-picker/AGENTS.md` and use, for
   example, "Wada no. 176, pastel, warm greys". It runs `node cli.cjs 176 --pastel` from there.
 - **Check:** `node test.cjs`.
-
-Published copy (private to you until you share it): https://claude.ai/artifact/QkMq6iEJSMSuwreKDAXc14
 
 ## Rebuilding the data
 
