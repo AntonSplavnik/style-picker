@@ -62,27 +62,39 @@ select{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:var
 
 /* Sample screens, one per theme */
 .samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
-.sample{border-radius:14px;overflow:hidden;background:var(--bg);color:var(--text);box-shadow:0 0 0 1px var(--border);font-size:14px}
-.sample .bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--border)}
-.sample .logo{width:20px;height:20px;border-radius:6px;background:var(--accent)}
-.sample nav{display:flex;gap:4px;margin-left:auto}
-.sample nav span{padding:4px 10px;border-radius:7px;color:var(--text-2)}
-.sample nav .on{background:var(--accent-soft);color:var(--text)}
-.sample .page{padding:16px;display:grid;gap:12px}
-.sample h4{margin:0;font-size:17px}
+.sample{display:grid;grid-template-columns:118px minmax(0,1fr);border-radius:14px;overflow:hidden;background:var(--bg);color:var(--text);box-shadow:0 0 0 1px var(--border);font-size:14px}
+.sample .side{display:flex;flex-direction:column;gap:2px;padding:12px 8px;background:var(--surface);border-right:1px solid var(--border)}
+.sample .brand{display:flex;align-items:center;gap:8px;padding:0 6px 10px}
+.sample .logo{width:18px;height:18px;border-radius:5px;background:var(--accent)}
+.sample .nav{padding:5px 8px;border-radius:7px;color:var(--text-2)}
+.sample .nav.on{background:var(--second-soft);color:var(--text);font-weight:500}
+.sample .page{padding:14px;display:grid;gap:11px;align-content:start}
+.sample h4{margin:0;font-size:16px}
 .sample .muted{color:var(--text-3);font-size:13px}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
-.tags span{padding:3px 10px;border-radius:999px;font-size:13px;font-weight:500}
-.chart{display:flex;align-items:flex-end;gap:8px;height:84px;padding:10px 12px 0;border-radius:10px;background:var(--surface);box-shadow:inset 0 -1px 0 var(--track)}
-.chart i{flex:1;border-radius:5px 5px 0 0}
+.tags span{padding:2px 9px;border-radius:999px;font-size:13px;font-weight:500}
+.chart{display:flex;align-items:flex-end;gap:6px;height:70px;padding:8px 10px 0;border-radius:10px;background:var(--surface);box-shadow:inset 0 -1px 0 var(--track)}
+.chart i{flex:1;border-radius:4px 4px 0 0}
+.rows{display:grid;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px var(--border)}
+.rows span{display:flex;justify-content:space-between;padding:6px 10px;border-top:1px solid var(--border)}
+.rows span:first-child{border-top:0}
+.rows .on{background:var(--second-soft);color:var(--text)}
+.rows .over{background:var(--hover)}
+.rows em{font-style:normal;color:var(--text-3)}
 .field{display:grid;gap:4px;font-size:13px;color:var(--text-2)}
-.field span{padding:8px 10px;border-radius:8px;background:var(--raised);color:var(--text);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.field span{padding:7px 10px;border-radius:8px;background:var(--raised);color:var(--text);box-shadow:inset 0 0 0 2px var(--accent-line)}
 .line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.progress{flex:1;min-width:60px;height:6px;border-radius:3px;background:var(--track)}
+.progress i{display:block;width:62%;height:100%;border-radius:3px;background:var(--accent)}
 .sample .switch{min-height:0;padding:0;background:none}
-.sample .btn{min-height:34px;padding:0 14px;font-size:14px}
+.sample .btn{min-height:32px;padding:0 12px;font-size:14px}
+.sample .btn.primary:hover,.sample .btn.primary{background:var(--accent);color:var(--on-accent)}
 .sample a{color:var(--accent-text);font-weight:500}
-.toast{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-radius:10px;background:var(--raised);box-shadow:0 0 0 1px var(--border)}
+.toast{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-radius:10px;background:var(--raised);box-shadow:0 0 0 1px var(--border)}
 .toast b{color:var(--accent-text)}
+.split{grid-column:1/-1;display:flex;gap:3px;margin-top:6px;border-radius:10px;overflow:hidden;font-size:13px;line-height:1.3}
+.split div{display:flex;flex-direction:column;justify-content:flex-end;min-height:64px;padding:8px 10px}
+@media(max-width:600px){.sample{grid-template-columns:minmax(0,1fr)}.sample .side{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}}
 .mode{margin:0 0 6px;font-size:13px;color:var(--text-3)}
 .checks{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 18px;margin:14px 0 34px;font-size:14px;color:var(--text-2)}
 .checks b{font-weight:500;font-variant-numeric:tabular-nums}
@@ -146,14 +158,14 @@ footer p{max-width:80ch}
       <ol class="names" id="names"></ol>
       <div class="controls">
         <button class="btn" id="star" aria-pressed="false"><svg class="star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>Star</button>
-        <button class="switch" id="pastel" role="switch" aria-checked="false"><i></i>Pastel version</button>
         <select id="greys" aria-label="Greys">
+          <option value="matched">Greys matched to the base colour</option><option value="neutral">Neutral greys</option>
           <option value="warm">Warm greys</option><option value="cool">Cool greys</option>
-          <option value="graphite">Neutral greys</option><option value="tinted">Greys tinted by the accent</option>
         </select>
         <button class="btn" id="prev" title="Previous (←)"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>Previous</button>
         <button class="btn" id="next" title="Next (→)">Next<svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
+      <div class="split" id="split" aria-label="Where each colour goes"></div>
     </div>
 
     <h3>On a screen</h3>
@@ -190,8 +202,9 @@ footer p{max-width:80ch}
 <footer>
   <p>From Sanzo Wada, <i>A Dictionary of Color Combinations</i>, Vol. 1 (Seigensha, 2010). Colours are the book’s printed
     swatches, sampled from a scan and balanced to the paper. Names, CMYK and combinations come from its index, and each
-    combination’s colours are in the order the book draws them. The pastel version keeps each hue and makes it lighter
-    and softer.</p>
+    combination’s colours are in the order the book draws them. Each colour gets a 12-step scale, and the roles follow
+    60-30-10: the calmest colour tints the greys, a second carries navigation and selection, and the most vivid is a
+    scarce accent.</p>
 </footer>
 
 <script src="wada.js"></script>
@@ -209,10 +222,12 @@ footer p{max-width:80ch}
   const lightness = new Map(DATA.combinations.map((k) => [k.number, k.colors.reduce((s, id) => s + P.hexToOklch(DATA.colors[id - 1].hex)[0], 0) / k.colors.length]));
 
   let state, choice, list = [];
+  /** A colour and readable text on it. */
+  const solidOf = (hex) => { const [, c, h] = P.hexToOklch(hex); const dark = P.oklch(0.22, Math.min(c, 0.05), h); return [hex, P.contrast('#ffffff', hex) > P.contrast(dark, hex) ? '#ffffff' : dark]; };
 
   function start() {
     state = {
-      number: 176, pastel: true, greys: 'warm', size: 'all', sort: 'book', q: '', starredOnly: false, has: 0, tab: 'brief',
+      number: 176, greys: 'matched', size: 'all', sort: 'book', q: '', starredOnly: false, has: 0, tab: 'brief',
       ...store.get('state', {}),
     };
     state.starred = store.get('starred', []);
@@ -236,7 +251,8 @@ footer p{max-width:80ch}
   }
 
   function show() {
-    choice = P.pick(DATA, state.number, { pastel: state.pastel }) ?? P.pick(DATA, (state.number = 176), { pastel: state.pastel });
+    if (!(state.greys in P.GREYS)) state.greys = 'matched';
+    choice = P.pick(DATA, state.number) ?? P.pick(DATA, (state.number = 176));
     $('theme').textContent = P.css(choice, { greys: state.greys });
     drawChosen();
     drawSamples();
@@ -249,18 +265,21 @@ footer p{max-width:80ch}
     const hero = $('hero');
     hero.className = `hero${choice.book.length === 4 ? ' cross' : ''}`;
     hero.innerHTML = choice.book.map((c) => {
-      const [, ch, h] = P.hexToOklch(c.hex);
-      const on = P.contrast('#ffffff', c.hex) > P.contrast(P.oklch(0.24, Math.min(ch, 0.05), h), c.hex) ? '#ffffff' : P.oklch(0.24, Math.min(ch, 0.05), h);
+      const [, on] = solidOf(c.hex);
       return `<div class="block" style="background:${c.hex};color:${on}"><b>${esc(c.name)}</b><span>${c.hex}</span></div>`;
     }).join('');
-    $('number').innerHTML = `No. ${choice.number}<small>${choice.book.length} colours${state.pastel ? ', pastel version' : ', as printed'}</small>`;
+    $('number').innerHTML = `No. ${choice.number}<small>${choice.book.length} colours</small>`;
     $('names').innerHTML = choice.colors.map((c) => `<li><i style="background:${c.hex}"></i><div><b>${esc(c.name)}</b> <span>${c.role === 'accent' ? 'accent' : c.role}</span></div><code>${c.hex}</code>
-      <span></span><span>${esc(c.family)} · C${c.cmyk[0]} M${c.cmyk[1]} Y${c.cmyk[2]} K${c.cmyk[3]}${state.pastel ? ` · printed ${c.printed}` : ''}</span><span></span></li>`).join('');
+      <span></span><span>${esc(c.family)} · C${c.cmyk[0]} M${c.cmyk[1]} Y${c.cmyk[2]} K${c.cmyk[3]}</span><span></span></li>`).join('');
     const starred = state.starred.includes(choice.number);
     $('star').setAttribute('aria-pressed', String(starred));
     $('star').lastChild.textContent = starred ? 'Starred' : 'Star';
-    $('pastel').setAttribute('aria-checked', String(state.pastel));
     $('greys').value = state.greys;
+    const by = (role) => choice.colors.find((c) => c.role === role);
+    const second = by('second') ?? by('base');
+    const part = (c, share, use) => { const [fill, on] = solidOf(c.hex); return `<div style="flex:${share};background:${fill};color:${on}"><b>${share}% ${esc(c.role === 'base' && share === 30 ? 'base' : c.role)}</b>${esc(use)}</div>`; };
+    $('split').innerHTML = part(by('base'), 60, `${by('base').name}: the greys, page and panels`)
+      + part(second, 30, `${second.name}: navigation, selected`) + part(by('accent'), 10, `${by('accent').name}: actions`);
   }
 
   function drawSamples() {
@@ -271,13 +290,14 @@ footer p{max-width:80ch}
       const t = P.tokens(choice.hexes, { greys: state.greys, mode });
       const vars = Object.entries(t).map(([k, v]) => `--${k}:${v}`).join(';');
       return { mode, t, html: `<div><p class="mode">${mode === 'light' ? 'Light' : 'Dark'}</p><div class="sample" style="${vars};color-scheme:${mode}">
-        <div class="bar"><span class="logo"></span><b>Studio</b><nav><span class="on">Overview</span><span>Projects</span></nav></div>
+        <div class="side"><b class="brand"><span class="logo"></span>Studio</b><span class="nav on">Collections</span><span class="nav">Orders</span><span class="nav">Customers</span></div>
         <div class="page">
           <div><h4>Spring collection</h4><p class="muted">12 items, updated today</p></div>
-          <div class="tags">${Array.from({ length: n }, (_, i) => `<span style="background:var(--c${i + 1});color:var(--c${i + 1}-on)">${tags[i]}</span>`).join('')}</div>
+          <div class="tags">${Array.from({ length: n }, (_, i) => `<span style="background:var(--c${i + 1}-soft);color:var(--c${i + 1}-text)">${tags[i]}</span>`).join('')}</div>
           <div class="chart">${heights.map((h, i) => `<i style="height:${h}%;background:var(--c${(i % n) + 1})"></i>`).join('')}</div>
+          <div class="rows"><span>Linen throw <em>€48</em></span><span class="on">Stoneware bowl <em>€32</em></span><span class="over">Paper lamp <em>€65</em></span></div>
           <label class="field">Search<span>ceramic bowl</span></label>
-          <div class="line"><span class="switch on"><i></i></span>Show drafts</div>
+          <div class="line"><span class="switch on"><i></i></span>Show drafts<span class="progress"><i></i></span></div>
           <div class="line"><span class="btn primary">Publish</span><span class="btn">Preview</span><a>Learn more</a></div>
           <div class="toast">Saved to Spring collection <b>Undo</b></div>
         </div></div></div>` };
@@ -334,7 +354,7 @@ footer p{max-width:80ch}
     $('count').textContent = `${list.length} of 348 combinations`;
     $('grid').innerHTML = list.length ? list.map((k) => `<button class="combo" data-n="${k.number}" aria-current="${k.number === choice.number}"
       aria-label="No. ${k.number}: ${esc(k.colors.map((id) => DATA.colors[id - 1].name).join(', '))}" title="${esc(k.colors.map((id) => DATA.colors[id - 1].name).join(', '))}">
-      <span class="strip">${k.colors.map((id) => `<i style="background:${state.pastel ? P.pastel(DATA.colors[id - 1].hex) : DATA.colors[id - 1].hex}"></i>`).join('')}</span>
+      <span class="strip">${k.colors.map((id) => `<i style="background:${DATA.colors[id - 1].hex}"></i>`).join('')}</span>
       <small>No. ${k.number}${state.starred.includes(k.number) ? STAR : ''}</small></button>`).join('')
       : '<p class="empty">No combination matches. Clear the search or the filters.</p>';
   }
@@ -358,7 +378,6 @@ footer p{max-width:80ch}
     state.starred = state.starred.includes(n) ? state.starred.filter((x) => x !== n) : [...state.starred, n].sort((a, b) => a - b);
     show();
   });
-  $('pastel').addEventListener('click', () => { state.pastel = !state.pastel; show(); });
   $('greys').addEventListener('change', () => { state.greys = $('greys').value; show(); });
   $('prev').addEventListener('click', () => step(-1));
   $('next').addEventListener('click', () => step(1));

@@ -2,13 +2,14 @@
 
 The 348 colour combinations of Sanzo Wada's *A Dictionary of Color Combinations*, as design tokens for light and
 dark. Browse them, star favourites, find them by colour, see each one on light and dark sample screens with its
-contrast checked, and copy it as CSS, JSON or a brief for a coding agent. Every combination also has a pastel version
-with the same hues.
+contrast checked, and copy it as CSS, JSON or a brief for a coding agent. Each combination becomes a set of roles
+(60-30-10: a base that tints the greys, a second colour for navigation and selection, a scarce accent) and a 12-step
+scale for every colour.
 
 - **Pick:** open `index.html` in a browser, straight from disk (`open index.html`). It needs no network.
   `#no-176` at the end of the address opens combination 176.
 - **Hand it to an agent:** tell it to read `~/Documents/Programming/Projects/style-picker/AGENTS.md` and use, for
-  example, "Wada no. 176, pastel, warm greys". It runs `node cli.cjs 176 --pastel` from there.
+  example, "Wada no. 155". It runs `node cli.cjs 155` from there.
 - **Check:** `node test.cjs`.
 
 ## Rebuilding the data

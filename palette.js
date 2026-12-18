@@ -44,111 +44,151 @@
     return oklch(L, C, H);
   }
 
-  // ---- palettes
-  /** The same hue, light and soft. Darker colours stay a little darker than lighter ones. */
-  function pastel(hex) {
-    const [L, C, H] = hexToOklch(hex);
-    if (C < 0.03) return oklch(Math.max(L, 0.84), C, H);
-    return oklch(Math.min(0.93, Math.max(L, 0.8 + 0.1 * L)), Math.min(C, 0.11), H);
-  }
-
-  /** Which colour plays which part: the most vivid leads as the accent, greys and black come last. Returns indexes. */
-  function roleOrder(hexes) {
-    const score = (hex) => { const [L, C] = hexToOklch(hex); return C < 0.03 ? -1 : C * (1 - Math.abs(L - 0.72)); };
-    const order = hexes.map((_, i) => i);
-    const lead = order.reduce((best, i) => (score(hexes[i]) > score(hexes[best]) ? i : best), 0);
-    const rest = order.filter((i) => i !== lead).sort((a, b) => (score(hexes[a]) < 0) - (score(hexes[b]) < 0));
-    return [lead, ...rest];
-  }
-
-  const ROLES = ['accent', 'second', 'third', 'fourth'];
-  /** Greys: [hue, chroma]. A null hue takes the accent's. */
-  const GREYS = { graphite: [0, 0], warm: [75, 0.01], cool: [250, 0.012], tinted: [null, 0.012] };
+  // ---- roles, as in 60-30-10: a calm base for most of the screen, a second colour for navigation and
+  // selection, and the most vivid one as a scarce accent
 
   /**
-   * One combination from the book, ready to use. `colors` is in role order (the accent first), `book` in the order the
-   * book draws them. Each colour carries its name, the printed hex and the hex to use (pastel, if asked).
+   * Which colour plays which part. The base is the calmest colour (little chroma, far from middle lightness): it tints
+   * the greys that fill most of the screen. The accent is the most vivid of the rest. The others keep the book's order.
+   * Returns indexes into `hexes`: accent first, base last.
    */
-  function pick(data, number, { pastel: soft = false } = {}) {
+  function roleOrder(hexes) {
+    const lch = hexes.map(hexToOklch);
+    const calm = (i) => lch[i][1] + 0.15 * (1 - Math.abs(lch[i][0] - 0.5) * 2);
+    const vivid = (i) => lch[i][1] * (1 - Math.abs(lch[i][0] - 0.65));
+    const all = hexes.map((_, i) => i);
+    const base = all.reduce((b, i) => (calm(i) < calm(b) ? i : b), 0);
+    const rest = all.filter((i) => i !== base);
+    const accent = rest.reduce((b, i) => (vivid(i) > vivid(b) ? i : b), rest[0]);
+    return [accent, ...rest.filter((i) => i !== accent), base];
+  }
+  const roleNames = (n) => Array.from({ length: n }, (_, k) => (k === 0 ? 'accent' : k === n - 1 ? 'base' : k === 1 ? 'second' : 'third'));
+
+  /** Greys: null takes the base colour's hue and some of its chroma, as Radix pairs each colour with its own grey. */
+  const GREYS = { matched: null, neutral: [0, 0], warm: [75, 0.01], cool: [250, 0.012] };
+
+  // ---- scales, laid out as Radix does: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8 borders,
+  // 9 the solid colour, 10 its hover, 11 text, 12 strong text
+  const LIGHT = [0.993, 0.982, 0.962, 0.938, 0.912, 0.879, 0.832, 0.766];
+  const DARK = [0.168, 0.196, 0.24, 0.276, 0.31, 0.35, 0.41, 0.49];
+  /** How much of the colour's chroma steps 1-8 keep. The light and dark ends keep more than mixing would, so tints don't go grey. */
+  const SHARE = [0.1, 0.18, 0.32, 0.44, 0.54, 0.62, 0.72, 0.84];
+
+  /** A solid fill and the text on it: dark or white, whichever reads better. A middling fill moves as little as it must. */
+  function solid(hex) {
+    const [L, C, H] = hexToOklch(hex);
+    const darkOn = oklch(0.22, Math.min(C, 0.05), H);
+    const on = (f) => (contrast(darkOn, f) >= contrast('#ffffff', f) ? darkOn : '#ffffff');
+    let fill = hex;
+    for (let step = 0.01; contrast(on(fill), fill) < 4.5 && step < 0.5; step += 0.01) {
+      const lighter = oklch(L + step, C, H), darker = oklch(L - step, C, H);
+      if (contrast(darkOn, lighter) >= 4.5) fill = lighter;
+      else if (contrast('#ffffff', darker) >= 4.5) fill = darker;
+    }
+    return [fill, on(fill)];
+  }
+
+  /** One colour's 12 steps for one theme. In light, step 9 is the book's colour itself. */
+  function scale(hex, dark) {
+    const [L, C, H] = hexToOklch(hex);
+    const steps = (dark ? DARK : LIGHT).map((l, i) => oklch(l, C * SHARE[i], H));
+    // A dark colour has to be lifted to show on a dark page, and dark themes calm their accents a little.
+    const nine = dark ? oklch(Math.min(0.86, Math.max(0.56, L)), C * 0.92, H) : L > 0.9 ? oklch(0.88, C, H) : hex;
+    const [nL, nC] = hexToOklch(nine);
+    const ten = oklch(dark || nL < 0.5 ? nL + 0.04 : nL - 0.04, nC, H);
+    const grey = C < 0.03;
+    const text = dark ? readable(Math.max(0.76, L), grey ? C : Math.min(C, 0.16), H, steps.slice(0, 5), 4.5, false)
+      : readable(0.52, grey ? C : Math.min(Math.max(C, 0.05) * 1.1, 0.17), H, steps.slice(0, 5), 4.5, true);
+    const strong = dark ? readable(0.93, Math.min(C, 0.05), H, steps.slice(0, 5), 9, false)
+      : readable(0.28, Math.min(C, 0.08), H, steps.slice(0, 5), 9, true);
+    return [...steps, nine, ten, text, strong];
+  }
+
+  /** The greys, tinted by the base colour unless other greys are asked for. */
+  function greyScale(baseHex, dark, greys) {
+    const [, bC, bH] = hexToOklch(baseHex);
+    const [H, C] = GREYS[greys] ?? [bH, Math.min(Math.max(bC * (dark ? 0.45 : 0.2), 0.004), dark ? 0.035 : 0.018)];
+    const steps = (dark ? DARK : LIGHT).map((l) => oklch(l, C, H));
+    const backs = steps.slice(0, 5);
+    return [...steps, oklch(dark ? 0.6 : 0.62, C, H), oklch(dark ? 0.66 : 0.56, C, H),
+      readable(dark ? 0.72 : 0.5, C, H, backs, 4.5, !dark), readable(dark ? 0.94 : 0.24, C, H, backs, 12, !dark)];
+  }
+
+  /**
+   * One combination from the book, ready to use. `colors` is in role order (accent first, base last), `book` in the
+   * order the book draws them.
+   */
+  function pick(data, number) {
     const combo = data.combinations.find((c) => c.number === Number(number));
     if (!combo) return null;
     const book = combo.colors.map((id) => {
       const c = data.colors[id - 1];
-      return { id, name: c.name, family: c.family, cmyk: c.cmyk, printed: c.hex, hex: soft ? pastel(c.hex) : c.hex };
+      return { id, name: c.name, family: c.family, cmyk: c.cmyk, hex: c.hex };
     });
-    const colors = roleOrder(book.map((c) => c.printed)).map((i, k) => ({ ...book[i], role: ROLES[k] }));
-    return { number: combo.number, pastel: soft, book, colors, hexes: colors.map((c) => c.hex) };
+    const names = roleNames(book.length);
+    const colors = roleOrder(book.map((c) => c.hex)).map((i, k) => ({ ...book[i], role: names[k] }));
+    return { number: combo.number, book, colors, hexes: colors.map((c) => c.hex) };
   }
 
-  /** Every token for one theme. `hexes` are in role order: the first is the accent. */
-  function tokens(hexes, { greys = 'warm', mode = 'light' } = {}) {
+  /** Every token for one theme. `hexes` are in role order: accent first, base last. */
+  function tokens(hexes, { greys = 'matched', mode = 'light' } = {}) {
     const dark = mode === 'dark';
-    const [aL, aC, aH] = hexToOklch(hexes[0]);
-    const [nh, nc] = GREYS[greys] ?? GREYS.warm;
-    const gh = nh ?? aH;
-    const g = (l) => oklch(l, nc, gh);
-    const t = dark
-      ? { bg: g(0.185), surface: g(0.215), raised: g(0.265), border: g(0.3), track: g(0.42), text: g(0.94) }
-      : { bg: g(0.99), surface: g(0.968), raised: g(0.932), border: g(0.895), track: g(0.8), text: g(0.24) };
-    const surfaces = [t.bg, t.surface, t.raised];
-    t['text-2'] = readable(dark ? 0.8 : 0.42, nc, gh, surfaces, 7, !dark);
-    t['text-3'] = readable(dark ? 0.66 : 0.52, nc, gh, surfaces, 4.5, !dark);
+    const n = greyScale(hexes[hexes.length - 1], dark, greys);
+    const scales = hexes.map((hex) => scale(hex, dark));
+    const [, gC, gH] = hexToOklch(n[3]);
+    const t = { bg: n[0], surface: n[1], raised: n[2], hover: n[3], border: n[5], track: n[7], text: n[11] };
+    const backs = [t.bg, t.surface, t.raised, t.hover];
+    t['text-2'] = readable(dark ? 0.82 : 0.4, gC, gH, backs, 7, !dark);
+    t['text-3'] = n[10];
+    // Text in a colour has to read on the page and on its own tints.
+    const ink = (hex, against) => { const [l, c, h] = hexToOklch(hex); return readable(l, c, h, against, 4.5, !dark); };
+    const mark = (hex, against) => { const [l, c, h] = hexToOklch(hex); return readable(l, c, h, against, 3, !dark); };
 
-    // Dark text on light fills, white on deep ones. A middling colour that suits neither moves as little as it must.
-    const darkOn = (c, h) => oklch(0.24, Math.min(c, 0.05), h);
-    const onFill = (fill, c, h) => (contrast(darkOn(c, h), fill) >= contrast('#ffffff', fill) ? darkOn(c, h) : '#ffffff');
-    let fill = hexes[0];
-    for (let step = 0.01; contrast(onFill(fill, aC, aH), fill) < 4.5 && step < 0.4; step += 0.01) {
-      const lighter = oklch(aL + step, aC, aH), darker = oklch(aL - step, aC, aH);
-      if (contrast(darkOn(aC, aH), lighter) >= 4.5) fill = lighter;
-      else if (contrast('#ffffff', darker) >= 4.5) fill = darker;
-    }
-    t.accent = fill;
-    t['on-accent'] = onFill(fill, aC, aH);
-    t['accent-soft'] = dark ? oklch(0.31, Math.min(aC * 0.45, 0.045), aH) : oklch(0.935, Math.min(aC * 0.5, 0.045), aH);
-    const textOf = (hex, against) => {
-      const [l, c, h] = hexToOklch(hex);
-      // Greys and black stay grey: only real colours get their chroma raised for light backgrounds.
-      return dark ? readable(Math.max(l, 0.78), c, h, against, 4.5, false)
-        : readable(0.55, c < 0.03 ? c : Math.min(Math.max(c, 0.08) * 1.3, 0.15), h, against, 4.5, true);
-    };
-    t['accent-text'] = textOf(hexes[0], [...surfaces, t['accent-soft']]);
-    t['accent-line'] = dark ? readable(Math.max(aL, 0.78), aC, aH, [t.surface, t['accent-soft']], 3, false)
-      : readable(0.62, Math.min(aC * 1.6, 0.17), aH, [t.surface, t.bg, t['accent-soft']], 3, true);
-    hexes.forEach((hex, i) => {
-      const [, c, h] = hexToOklch(hex);
-      t[`c${i + 1}`] = hex;
-      t[`c${i + 1}-on`] = onFill(hex, c, h);
-      t[`c${i + 1}-text`] = textOf(hex, surfaces);
+    const [a, s] = [scales[0], scales[1]];
+    [t.accent, t['on-accent']] = solid(a[8]);
+    t['accent-hover'] = a[9];
+    t['accent-soft'] = a[3];
+    t['accent-text'] = ink(a[10], [...backs, a[3]]);
+    t['accent-line'] = mark(a[7], [t.bg, t.surface, a[3]]);
+    [t.second, t['on-second']] = solid(s[8]);
+    t['second-soft'] = s[3];
+    t['second-text'] = ink(s[10], [...backs, s[3]]);
+    scales.forEach((sc, i) => {
+      const c = `c${i + 1}`;
+      [t[c], t[`${c}-on`]] = solid(sc[8]);
+      t[`${c}-soft`] = sc[2];
+      t[`${c}-text`] = ink(sc[10], [...backs, sc[2]]);
     });
+    n.forEach((hex, k) => (t[`grey-${k + 1}`] = hex));
+    scales.forEach((sc, i) => sc.forEach((hex, k) => (t[`c${i + 1}-${k + 1}`] = hex)));
     return t;
   }
 
-  /** The contrast every theme promises. Fills from the book (cN with cN-on) are reported but can fall short. */
+  /** The contrast every theme keeps. test.cjs checks these for every combination. */
   function checks(t) {
     const list = [
-      ['Text, hints on controls', 'text-3', 'raised', 4.5],
+      ['Hints on controls', 'text-3', 'raised', 4.5],
       ['Secondary text', 'text-2', 'surface', 7],
+      ['Text on a selected row', 'text', 'second-soft', 4.5],
       ['Accent text', 'accent-text', 'surface', 4.5],
       ['Text on accent', 'on-accent', 'accent', 4.5],
+      ['Text on second', 'on-second', 'second', 4.5],
       ['Focus ring, switch', 'accent-line', 'surface', 3],
     ];
-    for (let i = 1; t[`c${i}`]; i++) {
-      list.push([`Colour ${i} as text`, `c${i}-text`, 'bg', 4.5], [`Text on colour ${i}`, `c${i}-on`, `c${i}`, 4.5]);
-    }
+    for (let i = 1; t[`c${i}`]; i++) list.push([`Colour ${i} text on its tint`, `c${i}-text`, `c${i}-soft`, 4.5], [`Text on colour ${i}`, `c${i}-on`, `c${i}`, 4.5]);
     return list.map(([label, fg, bg, need]) => {
       const ratio = contrast(t[fg], t[bg]);
       return { label, fg, bg, need, ratio, ok: ratio >= need };
     });
   }
 
-  const describe = (choice) => `Wada no. ${choice.number}: ${choice.book.map((c) => c.name).join(', ')}${choice.pastel ? ', pastel version' : ''}`;
+  const describe = (choice) => `Wada no. ${choice.number}: ${choice.book.map((c) => c.name).join(', ')}`;
   const block = (t, indent) => Object.entries(t).map(([k, v]) => `${indent}--${k}: ${v};`).join('\n');
 
   /** CSS for both themes: light by default, dark when the system asks, and data-theme on <html> to force either. */
-  function css(choice, { greys = 'warm' } = {}) {
+  function css(choice, { greys = 'matched' } = {}) {
     const light = tokens(choice.hexes, { greys, mode: 'light' }), dark = tokens(choice.hexes, { greys, mode: 'dark' });
-    return `/* ${describe(choice)}. Greys: ${greys}.
+    return `/* ${describe(choice)}. Greys: ${greys}. Roles: ${choice.colors.map((c) => `${c.role} ${c.name}`).join(', ')}.
    From Sanzo Wada, A Dictionary of Color Combinations. Made with the universal style picker. */
 :root {
   color-scheme: light;
@@ -166,36 +206,42 @@ ${block(dark, '  ')}
 }`;
   }
 
-  function json(choice, { greys = 'warm' } = {}) {
+  function json(choice, { greys = 'matched' } = {}) {
     return {
       name: describe(choice),
       source: 'Sanzo Wada, A Dictionary of Color Combinations',
       number: choice.number,
-      pastel: choice.pastel,
       greys,
-      colors: choice.colors.map(({ role, name, hex, printed, cmyk }) => ({ role, name, hex, printed, cmyk })),
+      colors: choice.colors.map(({ role, name, hex, cmyk }) => ({ role, name, hex, cmyk })),
       tokens: { light: tokens(choice.hexes, { greys, mode: 'light' }), dark: tokens(choice.hexes, { greys, mode: 'dark' }) },
     };
   }
 
-  /** A note to hand an agent: the colours, what each token is for, and the CSS. */
-  function brief(choice, { greys = 'warm' } = {}) {
+  /** A note to hand an agent: the colours, where each goes, what each token is for, and the CSS. */
+  function brief(choice, { greys = 'matched' } = {}) {
     const n = choice.colors.length;
+    const by = (role) => choice.colors.find((c) => c.role === role);
     return `# Palette: ${describe(choice)}
 
-From Sanzo Wada, *A Dictionary of Color Combinations*, combination no. ${choice.number}${choice.pastel ? ', made pastel (same hues, lighter and softer)' : ', as printed'}. Greys: ${greys}.
+From Sanzo Wada, *A Dictionary of Color Combinations*, combination no. ${choice.number}. Greys: ${greys}.
 
 Colours, by role:
-${choice.colors.map((c, i) => `- ${c.role} (--c${i + 1}): ${c.name}, ${c.hex}${choice.pastel ? ` (printed ${c.printed})` : ''}`).join('\n')}
+${choice.colors.map((c, i) => `- ${c.role} (--c${i + 1}): ${c.name}, ${c.hex}`).join('\n')}
+
+Where they go (60-30-10):
+- About 60%: the greys, tinted by the base colour (${by('base').name}). Page, panels, cards, controls, text.
+- About 30%: ${n > 2 ? `the second colour (${by('second').name})` : 'the base colour'} for navigation and selected states: --second-soft behind selected rows, tabs and chips, --second for a filled selection.
+- About 10%: the accent (${by('accent').name}) only for what to act on: primary buttons, links, focus rings, switches, progress.
+- Categories, tags and chart series: --c1 to --c${n}. Tags are --cN-soft with --cN-text; solid markers are --cN with --cN-on.
 
 How to use the tokens:
-- Page --bg, cards and sidebars --surface, controls and inputs --raised, lines --border, strong lines and empty tracks --track.
+- Page --bg, panels and sidebars --surface, controls and inputs --raised, hover --hover, lines --border, strong lines and empty tracks --track.
 - Text --text; secondary --text-2; hints and counts --text-3.
-- Primary buttons: --accent with --on-accent text. Selected rows and pressed states: --accent-soft. Links and accent-coloured text: --accent-text. Focus rings, switches that are on, active borders: --accent-line.
-- Categories, tags and chart series: --c1 to --c${n} as fills with --cN-on text on them; as text or icons, use --cN-text.
-- Don't use the --cN fills as text colours, and don't put text on --accent-soft other than --text or --accent-text.
+- Primary buttons --accent with --on-accent, hover --accent-hover. Selected with the accent --accent-soft. Links --accent-text. Focus rings and switches --accent-line.
+- Every colour also has a 12-step scale, --cN-1 to --cN-12, and the greys --grey-1 to --grey-12, laid out as Radix does: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8 borders, 9 solid, 10 solid hover, 11 text, 12 strong text.
+- Don't use a solid --cN or --cN-9 as a text colour; use --cN-text or --cN-11.
 
-Every text token reaches WCAG AA (4.5:1) on --bg, --surface and --raised in both themes, --text-2 reaches 7:1, and --accent-line reaches 3:1.
+Every text token reaches WCAG AA (4.5:1) on --bg, --surface, --raised and --hover in both themes, and on its own tint. --text-2 reaches 7:1, --accent-line 3:1, and every solid fill reaches 4.5:1 with its -on text.
 
 \`\`\`css
 ${css(choice, { greys })}
@@ -203,7 +249,7 @@ ${css(choice, { greys })}
 `;
   }
 
-  const api = { hexToOklch, oklch, contrast, luminance, readable, pastel, roleOrder, ROLES, GREYS, pick, tokens, checks, describe, css, json, brief };
+  const api = { hexToOklch, oklch, contrast, luminance, readable, roleOrder, GREYS, scale, greyScale, pick, tokens, checks, describe, css, json, brief };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.Palette = api;
 })(this);

@@ -2,50 +2,67 @@
 
 The 348 colour combinations of Sanzo Wada's *A Dictionary of Color Combinations*, and a way to turn any of them into
 design tokens for light and dark themes. A person picks a combination in `index.html` and refers you to it, usually
-as "Wada no. 176" or "No. 176, pastel, warm greys". Your job is then to use that palette, not to invent colours.
+as "Wada no. 155" or "No. 155, neutral greys". Your job is then to use that palette, not to invent colours.
 
 ## When you're told to use a palette
 
 Get its tokens from the command line, and paste the CSS into the project:
 
 ```sh
-node cli.cjs 176 --pastel --format brief         # what each colour and token is for, with the CSS
-node cli.cjs 176 --pastel --greys warm --format css
-node cli.cjs 176 --format json                   # colours and both themes' tokens as data
-node cli.cjs 176 --format hex                    # just the colours, accent first
+node cli.cjs 155 --format brief                  # where each colour goes and what each token is for, with the CSS
+node cli.cjs 155 --format css
+node cli.cjs 155 --greys neutral --format css    # greys: matched (default), neutral, warm, cool
+node cli.cjs 155 --format json                   # roles, colours and both themes' tokens as data
+node cli.cjs 155 --format hex                    # the colours with their roles
 ```
 
-- `--pastel` only if they said pastel. Without it you get the colours as printed in the book.
-- `--greys warm|cool|graphite|tinted` sets the greys. Warm is the default. "Neutral" means graphite.
-- If they starred or named several, show them the choice rather than picking one yourself.
-
 The CSS is light by default and dark when the system asks, and `data-theme="light"` or `"dark"` on `<html>` forces
-either. Keep that structure. If the project already has its own token names, map these onto them and say so.
+either. Keep that structure. If the project already has its own token names, map these onto them and say so (Stash
+Goblin's `design/palette-picker.html` is an example of such a map). If they starred or named several, show them the
+choice rather than picking one yourself.
+
+## Where the colours go: 60-30-10
+
+- **Base, about 60%:** the calmest colour of the combination (least chroma, furthest from middle lightness). It isn't
+  used as a fill: it tints the greys, so page, panels and controls carry the palette. In dark themes this is what
+  makes a palette with Deep Indigo look indigo.
+- **Second, about 30%:** navigation and selected states: `--second-soft` behind the selected sidebar item, tab, chip or
+  pressed toggle; `--second` for a filled selection.
+- **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches,
+  progress, the current item.
+- **Every colour** is also a category colour (`--c1` ... `--c4`) for tags and chart series.
+
+Don't spread the accent onto large areas, and don't fill large areas with the solid colours: tints (`-soft`, scale
+steps 2-4) and the matched greys do that job. This is what keeps a vivid combination from looking loud, and a soft one
+from looking washed out.
 
 ## What the tokens are for
 
 | Token | Use |
 |---|---|
-| `--bg`, `--surface`, `--raised` | Page, cards and sidebars, controls and inputs |
+| `--bg`, `--surface`, `--raised`, `--hover` | Page; panels, cards, sidebars; controls and inputs; hover |
 | `--border`, `--track` | Lines; strong lines and empty tracks |
 | `--text`, `--text-2`, `--text-3` | Body text; secondary (7:1); hints and counts (4.5:1) |
-| `--accent`, `--on-accent` | Primary buttons and other filled accents, and the text on them |
-| `--accent-soft` | Selected rows, pressed states, hover tints. Only `--text` or `--accent-text` on it |
+| `--accent`, `--on-accent`, `--accent-hover` | Primary buttons and other filled accents, the text on them, their hover |
+| `--accent-soft` | The current item, pressed accent states. Only `--text` or `--accent-text` on it |
 | `--accent-text` | Links and accent-coloured text |
 | `--accent-line` | Focus rings, switches that are on, active borders (3:1) |
-| `--c1` ... `--c4` | The palette's colours as fills: tags, categories, chart series. `--c1` is the accent colour |
-| `--cN-on` | Text on `--cN` |
-| `--cN-text` | `--cN` as readable text or icons |
+| `--second`, `--on-second`, `--second-soft`, `--second-text` | The same set for the second colour: navigation and selection |
+| `--c1` ... `--c4`, `--cN-on` | Each colour as a solid fill, and text on it. `--c1` is the accent, the last is the base |
+| `--cN-soft`, `--cN-text` | A tint of the colour and text in it: tags and badges |
+| `--cN-1` ... `--cN-12`, `--grey-1` ... `--grey-12` | Each colour's full scale and the greys' (below) |
 
-Never use a `--cN` fill as a text colour: pastels are unreadable as text on light backgrounds. That's what `--cN-text`
-is for. Every text token reaches WCAG AA (4.5:1) on `--bg`, `--surface` and `--raised` in both themes, and
-`node test.cjs` proves it for every combination.
+The scales are laid out as Radix lays out its colours: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8
+borders, 9 the solid colour, 10 its hover, 11 text, 12 strong text. Never use a solid fill (`--cN`, `--cN-9`) as a
+text colour; use `--cN-text` or `--cN-11`. Every text token reaches WCAG AA (4.5:1) on `--bg`, `--surface`, `--raised`
+and `--hover` in both themes and on its own tint, every solid reaches 4.5:1 with its `-on` text, and `node test.cjs`
+proves it for every combination and every choice of greys.
 
-## Finding combinations
+nding combinations
 
 ```sh
 node cli.cjs --list --size 3 --light                # 3 colours, all light as printed
-node cli.cjs --list --has "Hermosa Pink" --pastel   # every combination with that colour
+node cli.cjs --list --has "Hermosa Pink"            # every combination with that colour
 node cli.cjs --list --family blue                   # with a colour from a family
 node cli.cjs --color "eugenia"                      # a colour: hex, CMYK, family, combinations
 ```
@@ -60,7 +77,7 @@ and 135). Refer to those by id.
   draws them, left to right, or for four colours top, left, right, bottom. `source` says where each field came from.
 - `wada.js`: the same data as a plain script, for `index.html` opened from disk. Made from the same source; never
   edit one without the other (see README.md, "Rebuilding the data").
-- `palette.js`: colour maths (OKLCH, WCAG contrast), the pastel version, which colour plays which part, and the tokens.
+- `palette.js`: colour maths (OKLCH, WCAG contrast), which colour plays which part, the scales and the tokens.
   Works in the browser (`window.Palette`) and in Node (`require`). The page and the CLI both use it, so they agree.
 - `cli.cjs`: the command line above. `test.cjs`: checks the data against the book and the contrast promises.
 - `index.html`: the picker. Open it from disk; it loads nothing from the network.
@@ -69,13 +86,19 @@ and 135). Refer to those by id.
 
 ## How the palette becomes tokens
 
-- **Roles.** The most vivid colour (high chroma, middling lightness) becomes the accent and `--c1`. Greys, white and
-  black go last. The rest keep the book's order.
-- **Pastel.** Same hue; lightness raised to about 0.8 to 0.93 OKLCH (darker colours stay a little darker), and chroma
-  capped at 0.11.
-- **Greys** are fixed lightness steps in OKLCH, tinted by the chosen hue. Text tokens move lightness until they reach
-  their ratio on every surface.
-- **Accent fill.** Dark or white text, whichever reads better. If neither reaches 4.5:1, the fill's lightness moves as
-  little as needed, so `--accent` can differ slightly from the book's colour; `--c1` never does.
+- **Roles.** Base: the lowest score of chroma plus closeness to middle lightness. Accent: the highest chroma times
+  closeness to a lightness of 0.65, among the rest. The others keep the book's order. `pick()` returns the colours in
+  role order: accent first, base last.
+- **Scales.** Steps 1-8 sit at fixed OKLCH lightnesses for each theme and keep a share of the colour's chroma that
+  grows from 10% to 84%. The light and dark ends keep more than plain mixing would, so tints don't turn grey ("don't let
+  lightness kill saturation"). Step 9 is the book's colour itself in light themes. In dark themes, colours darker than
+  0.56 are lifted to show on the page, and chroma drops 8%. Steps 11 and 12 move lightness until they reach 4.5:1 and
+  9:1 on steps 1-5.
+- **Greys** take the base colour's hue and 20% (light) or 45% (dark) of its chroma, within limits, unless other greys
+  are asked for.
+- **Solids.** Dark or white text, whichever reads better. If neither reaches 4.5:1, the fill's lightness moves as little
+  as needed, so `--accent` can differ slightly from the book's colour. `test.cjs` keeps that drift small.
 
-To change a rule, change `palette.js` and run `node test.cjs`.
+This follows Radix Colors' 12-step scales, Material 3's colour roles and tonal palettes, Linear's themes built from a
+base, an accent and contrast in a perceptual colour space, and the 60-30-10 rule. To change a rule, change `palette.js`
+and run `node test.cjs`.

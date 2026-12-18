@@ -13,27 +13,43 @@ for (const k of data.combinations) {
 }
 for (const c of data.colors) assert.match(c.hex, /^#[0-9a-f]{6}$/);
 
-// What the brief promises: text tokens reach 4.5:1 on every surface, --text-2 7:1, --accent-line 3:1.
+// What the brief promises, for every combination, every choice of greys and both themes.
 let palettes = 0;
 const failures = [];
+const need = (t, fg, bg, ratio, label) => {
+  const r = P.contrast(t[fg], t[bg]);
+  if (r < ratio) failures.push(`${label}: ${fg} on ${bg} ${r.toFixed(2)}`);
+};
 for (const k of data.combinations) {
-  for (const pastel of [false, true]) {
-    const choice = P.pick(data, k.number, { pastel });
-    for (const greys of Object.keys(P.GREYS)) {
-      for (const mode of ['light', 'dark']) {
-        const t = P.tokens(choice.hexes, { greys, mode });
-        palettes++;
-        const need = [['text-3', 4.5], ['text-2', 7], ['text', 7], ['accent-text', 4.5], ['accent-line', 3]];
-        choice.hexes.forEach((_, i) => need.push([`c${i + 1}-text`, 4.5]));
-        for (const surface of ['bg', 'surface', 'raised']) {
-          for (const [token, ratio] of need) {
-            if (token === 'accent-line' && surface === 'raised') continue;
-            const r = P.contrast(t[token], t[surface]);
-            if (r < ratio) failures.push(`${k.number} ${pastel ? 'pastel' : 'printed'} ${greys} ${mode}: ${token} on ${surface} ${r.toFixed(2)}`);
-          }
-        }
-        if (P.contrast(t['on-accent'], t.accent) < 4.5) failures.push(`${k.number} ${mode}: on-accent`);
+  const choice = P.pick(data, k.number);
+  assert.equal(choice.colors[0].role, 'accent');
+  assert.equal(choice.colors.at(-1).role, 'base');
+  for (const greys of Object.keys(P.GREYS)) {
+    for (const mode of ['light', 'dark']) {
+      const t = P.tokens(choice.hexes, { greys, mode });
+      const label = `${k.number} ${greys} ${mode}`;
+      palettes++;
+      for (const back of ['bg', 'surface', 'raised', 'hover']) {
+        need(t, 'text', back, 7, label);
+        need(t, 'text-2', back, 7, label);
+        need(t, 'text-3', back, 4.5, label);
+        need(t, 'accent-text', back, 4.5, label);
+        need(t, 'second-text', back, 4.5, label);
+        choice.hexes.forEach((_, i) => need(t, `c${i + 1}-text`, back, 4.5, label));
       }
+      for (const back of ['bg', 'surface']) need(t, 'accent-line', back, 3, label);
+      need(t, 'on-accent', 'accent', 4.5, label);
+      need(t, 'on-second', 'second', 4.5, label);
+      need(t, 'text', 'accent-soft', 4.5, label);
+      need(t, 'accent-text', 'accent-soft', 4.5, label);
+      need(t, 'text', 'second-soft', 4.5, label);
+      need(t, 'second-text', 'second-soft', 4.5, label);
+      choice.hexes.forEach((_, i) => {
+        need(t, `c${i + 1}-on`, `c${i + 1}`, 4.5, label);
+        need(t, `c${i + 1}-text`, `c${i + 1}-soft`, 4.5, label);
+      });
+      // In light, the accent is the book's colour unless text on it needed a nudge.
+      if (mode === 'light') assert.ok(P.contrast(t.accent, choice.hexes[0]) < 1.5, `${label}: accent drifted from the book`);
     }
   }
 }
