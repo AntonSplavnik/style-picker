@@ -64,7 +64,7 @@ svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:
 .switch i{position:relative;width:34px;height:20px;border-radius:10px;background:var(--track)}
 .switch i::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgb(0 0 0/.3)}
 .switch[aria-checked=true] i,.switch.on i{background:var(--accent-line)}
-.switch[aria-checked=true] i::after,.switch.on i::after{left:16px}
+.switch[aria-checked=true] i::after,.switch.on i::after{transform:translateX(14px)}
 select{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:var(--raised)}
 [aria-pressed=true] .star{fill:currentColor;color:var(--accent-text)}
 
@@ -110,6 +110,19 @@ select{min-height:40px;padding:0 12px;border:0;border-radius:10px;background:var
 .no{color:var(--text);text-decoration:underline wavy;text-underline-offset:3px}.no::after{content:" below " attr(data-need)}
 .sampled{font-size:13px;color:var(--text-3);margin-top:8px}
 
+/* Using it well: the short version of GUIDE.md */
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px;margin:0 0 12px}
+.guide section{padding:14px 16px;border-radius:14px;background:var(--surface);box-shadow:inset 0 0 0 1px var(--border)}
+.guide h4{margin:0 0 8px;font-size:15px}
+.guide ul{margin:0;padding:0;list-style:none;display:grid;gap:7px;font-size:14px;line-height:1.4;color:var(--text-2)}
+.guide li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start}
+.guide li i{width:18px;height:18px;margin-top:1px;border-radius:5px;box-shadow:inset 0 0 0 1px var(--border)}
+.guide .plain{list-style:disc;padding-left:18px}
+.guide .plain li{display:list-item}
+.guide b{font-weight:500;color:var(--text)}
+.more{margin:0 0 34px;font-size:14px;color:var(--text-3)}
+.more a{color:var(--accent-text);font-weight:500}
+
 /* Export */
 .tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
 .tabs .copy{margin-left:auto}
@@ -148,7 +161,15 @@ footer p{max-width:80ch}
   .grid{max-height:60vh}
 }
 @media(max-width:600px){.about{grid-template-columns:minmax(0,1fr)}}
-@media(prefers-reduced-motion:no-preference){.switch i::after{transition:left .15s}}
+/* Motion, as GUIDE.md says: only what's pressed or flips moves. Hover, picking a combination and the arrow keys change
+   at once. The tokens come from the exported CSS. */
+.said{transition:opacity var(--duration-enter) var(--ease-out)}
+.said:empty{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .switch i::after{transition:transform var(--duration-exit) var(--ease-out)}
+  .btn,.dots button{transition:transform var(--duration-press) var(--ease-out)}
+  .btn:active,.dots button:active{transform:scale(.97)}
+}
 </style>
 </head>
 <body>
@@ -182,6 +203,32 @@ footer p{max-width:80ch}
     <div class="samples" id="samples"></div>
     <p class="sampled">Sample screens, made up to show where each colour goes.</p>
     <div class="checks" id="checks"></div>
+
+    <h3>Using it well</h3>
+    <div class="guide" id="guide">
+      <section><h4>Give colour to</h4><ul>
+        <li><i style="background:var(--accent)"></i><span><b>The one primary action</b> in a view: a filled accent button. Links, focus rings, switches and progress use the accent too, and nothing else does.</span></li>
+        <li><i style="background:var(--second-soft);box-shadow:inset 0 0 0 1.5px var(--second-line)"></i><span><b>What’s selected and where you are:</b> one quiet tint with an outline, the same on every component.</span></li>
+        <li><i style="background:var(--second-surface)"></i><span><b>Navigation</b> as a region: the sidebar, tinted by the second colour.</span></li>
+        <li><i style="background:var(--third-surface)"></i><span><b>One featured area,</b> such as a preview or hero, in a four-colour combination.</span></li>
+        <li><i style="background:var(--cat-1-soft);box-shadow:inset 0 0 0 4px var(--cat-1-soft),inset 0 0 0 9px var(--cat-1)"></i><span><b>Categories and status:</b> steady category colours and the warning colour, always with a name or icon.</span></li>
+      </ul></section>
+      <section><h4>Keep calm</h4><ul>
+        <li><i style="background:var(--bg)"></i><span><b>Pages, panels, toolbars and inputs:</b> the greys, tinted by the base colour.</span></li>
+        <li><i style="background:var(--raised)"></i><span><b>Secondary buttons:</b> raised grey with full-contrast text, so they don’t look disabled.</span></li>
+        <li><i style="background:var(--hover)"></i><span><b>Hover:</b> a small grey step. Never the accent or the second colour.</span></li>
+        <li><i style="background:var(--surface)"></i><span><b>Around colourful content</b> such as images, 3D and charts, so its colours are the ones people judge.</span></li>
+        <li><i style="background:linear-gradient(90deg,var(--c1) 25%,var(--c2) 25% 50%,var(--c3) 50% 75%,var(--c4) 75%)"></i><span><b>All the palette at once</b> only in brand moments (logo, empty states) and chart series.</span></li>
+      </ul></section>
+      <section><h4>Motion</h4><ul class="plain">
+        <li><span><b>Animate what appears, leaves or is pressed:</b> toasts, menus, dialogs, a switch’s knob. In 200ms, out 150ms, ease-out.</span></li>
+        <li><span><b>Change at once</b> what people do hundreds of times a day: hover, selection, the arrow keys, sorting, tabs.</span></li>
+        <li><span><b>Small buttons press to 97%</b> in 120ms. Wide rows and cards don’t scale.</span></li>
+        <li><span><b>Only transform and opacity move.</b> Never ease-in, never scale from zero.</span></li>
+        <li><span><b>Reduced motion:</b> keep the fades, drop the movement.</span></li>
+      </ul></section>
+    </div>
+    <p class="more">The full guide, with a token for every component and its sources, is <a href="GUIDE.md">GUIDE.md</a>, next to this page. The brief for an agent carries the short version, and the CSS ends with the motion tokens.</p>
 
     <h3>Take it with you</h3>
     <div class="tabs" role="group" aria-label="Format">
