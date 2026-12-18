@@ -5,6 +5,11 @@ design tokens for light and dark themes. A person picks one combination for the 
 `index.html`, and refers you to them, usually as "light 176, dark 155" (or one number for both). Your job is then to
 use those palettes, not to invent colours.
 
+**Before you build or restyle screens with these tokens, read [GUIDE.md](GUIDE.md):** what deserves colour and what
+stays calm, a token for every common component, light and dark, contrast, how things should move, and a checklist to
+finish with. It sums up current UX research (Apple's HIG, NN/g, Material 3, Radix, Linear, Emil Kowalski, web.dev,
+WCAG 2.2) with sources.
+
 ## When you're told to use a palette
 
 Get its tokens from the command line, and paste the CSS into the project:
@@ -41,6 +46,11 @@ choice rather than picking one yourself.
   are for things inside it. Not for actions or selection.
 - **Accent, about 10%:** the most vivid colour, only for what to act on: primary buttons, links, focus rings, switches
   that are on, progress. Never for labels, icons or selection, or it stops meaning "act".
+- **Categories** (file types, labels, statuses) use `--cat-1` ... `--cat-4`, steady green, blue, purple and amber
+  turned up to 15 degrees toward the accent, as Material harmonizes colours. They don't come from the palette, so
+  they never look like actions and stay the same when the palette changes. `--warning` keeps clear of the accent.
+- **Every palette colour** can also be a tag or chart series (`--c1` ... `--c4`). In a four-colour combination `--c3`
+  is the third colour; in a three-colour one it's the base.
 
 **A bigger combination reaches further,** so two, three and four colours look different:
 
@@ -51,11 +61,6 @@ choice rather than picking one yourself.
 | 4 | As three, and one featured area tinted by the third | Second colour | Accent |
 
 With fewer colours, `--second-surface` and `--third-surface` equal `--surface`, so a project can use them always.
-- **Categories** (file types, labels, statuses) use `--cat-1` ... `--cat-4`, steady green, blue, purple and amber
-  turned up to 15 degrees toward the accent, as Material harmonizes colours. They don't come from the palette, so
-  they never look like actions and stay the same when the palette changes. `--warning` keeps clear of the accent.
-- **Every palette colour** can also be a tag or chart series (`--c1` ... `--c4`). In a four-colour combination `--c3`
-  is the third colour; in a three-colour one it's the base.
 
 Don't spread the accent onto large areas, and don't fill large areas with the solid colours or strong tints: a selected
 card or row gets the quiet `--second-soft`, and the matched greys do the rest. This is what keeps a vivid combination from looking loud, and a soft one
@@ -80,6 +85,8 @@ from looking washed out.
 | `--c1` ... `--c4`, `--cN-on` | Each colour as a solid fill, and text on it. `--c1` is the accent. Every theme has all four: a smaller combination repeats its second colour |
 | `--cN-soft`, `--cN-text` | A tint of the colour and text in it: tags and badges |
 | `--cN-1` ... `--cN-12`, `--grey-1` ... `--grey-12` | Each colour's full scale and the greys' (below) |
+| `--ease-out`, `--ease-in-out`, `--ease-drawer` | Motion curves: entering and responding; moving across the screen; drawers and sheets (GUIDE.md, "Motion") |
+| `--duration-press`, `--duration-exit`, `--duration-enter`, `--duration-move` | 120ms, 150ms, 200ms, 300ms. The same in both themes |
 
 The scales are laid out as Radix lays out its colours: 1-2 backgrounds, 3-5 fills (normal, hover, selected), 6-8
 borders, 9 the solid colour, 10 its hover, 11 text, 12 strong text. Never use a solid fill (`--cN`, `--cN-9`) as a
@@ -109,6 +116,7 @@ and 135). Refer to those by id.
   edit one without the other (see README.md, "Rebuilding the data").
 - `palette.js`: colour maths (OKLCH, WCAG contrast), which colour plays which part, the scales and the tokens.
   Works in the browser (`window.Palette`) and in Node (`require`). The page and the CLI both use it, so they agree.
+- `GUIDE.md`: how to use the tokens in an interface, and motion. Keep it in step with the roles here.
 - `cli.cjs`: the command line above. `test.cjs`: checks the data against the book and the contrast promises.
 - `index.html`: the picker. Open it from disk; it loads nothing from the network.
 - `fonts/`: the Latin letters of Shippori Mincho B1 and Zen Kaku Gothic New, with their licences (SIL OFL 1.1).

@@ -11,6 +11,8 @@ scale for every colour.
   pair.
 - **Hand it to an agent:** tell it to read `~/Documents/Programming/Projects/style-picker/AGENTS.md` and use, for
   example, "light 176, dark 155". It runs `node cli.cjs --light 176 --dark 155` from there.
+- **Build with it:** `GUIDE.md` says what deserves colour and what stays calm, which token each component uses, and how
+  things should move, from current UX research with sources. The brief for an agent carries the short version.
 - **Check:** `node test.cjs`.
 
 ## Rebuilding the data
