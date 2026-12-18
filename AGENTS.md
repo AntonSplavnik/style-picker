@@ -58,7 +58,7 @@ text colour; use `--cN-text` or `--cN-11`. Every text token reaches WCAG AA (4.5
 and `--hover` in both themes and on its own tint, every solid reaches 4.5:1 with its `-on` text, and `node test.cjs`
 proves it for every combination and every choice of greys.
 
-nding combinations
+## Finding combinations
 
 ```sh
 node cli.cjs --list --size 3 --light                # 3 colours, all light as printed
